@@ -1,0 +1,29 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="50%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#92400E" />
+    </linearGradient>
+    <linearGradient id="blue-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="100%" stop-color="#1E1B4B" />
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <stop offset="0%" stop-color="black" stop-opacity="0.5" />
+    </filter>
+  </defs>
+  
+  <!-- Background Shield Shape -->
+  <path d="M256 40L80 120V260C80 370 150 440 256 472C362 440 432 370 432 260V120L256 40Z" fill="url(#blue-grad)" stroke="#F59E0B" stroke-width="8"/>
+  
+  <!-- Stylized 'S' -->
+  <path d="M310 180C310 160 290 150 260 150C220 150 190 170 190 200C190 250 320 240 320 310C320 350 290 380 240 380C200 380 170 360 170 330" stroke="url(#gold-grad)" stroke-width="45" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  
+  <!-- Decorative Academic Elements -->
+  <path d="M256 100L270 130H242L256 100Z" fill="#F59E0B"/>
+  <circle cx="256" cy="256" r="180" stroke="white" stroke-opacity="0.05" stroke-width="2" fill="none"/>
+  
+  <!-- Bottom Banner Accent -->
+  <path d="M150 410C180 430 220 440 256 440C292 440 332 430 362 410" stroke="#F59E0B" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.5"/>
+</svg>

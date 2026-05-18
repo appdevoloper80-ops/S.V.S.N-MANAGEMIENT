@@ -1,0 +1,6 @@
+{
+  "name": "SVSN Siddhartha Pro",
+  "description": "The official administration and student portal for S.V.S.N Siddhartha Institution. Engineered for modern Android experiences with Material 3 design, real-time management, and secure academic reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
