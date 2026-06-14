@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useNavigate, Navigate, useParams } from '
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   School, 
+  Calendar,
   UserCircle, 
   Lock, 
   ChevronRight, 
@@ -24,6 +25,8 @@ import {
   Medal,
   Star,
   Search,
+  Database,
+  Box,
   ShieldCheck,
   Fingerprint,
   Cpu,
@@ -38,6 +41,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { clsx, type ClassValue } from "clsx";
+import AttendanceView from './components/AttendanceView';
 import { twMerge } from "tailwind-merge";
 import {
   LineChart,
@@ -176,12 +180,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const refreshData = React.useCallback(async () => {
     if (!localStorage.getItem('token')) return;
     try {
-      const [examRes, studentRes] = await Promise.all([
-        fetchApi('/api/exams/config'),
-        fetchApi('/api/students')
-      ]);
+      const examRes = await fetchApi('/api/exams/config');
       if (examRes.ok) setExamConfigs(await examRes.json());
-      if (studentRes.ok) setStudents(await studentRes.json());
+
+      const meRes = await fetchApi('/api/auth/me');
+      if (meRes.ok) {
+        const freshUser = await meRes.json();
+        setUser(freshUser);
+        localStorage.setItem('user', JSON.stringify(freshUser));
+        
+        if (freshUser.role === 'HEAD' || freshUser.role === 'TEACHER') {
+          const studentRes = await fetchApi('/api/students');
+          if (studentRes.ok) setStudents(await studentRes.json());
+        }
+      }
     } catch (error) {
       console.error("Error refreshing data:", error);
     }
@@ -198,10 +210,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    if (user) {
+    if (localStorage.getItem('token')) {
       refreshData();
     }
-  }, [user]);
+  }, []);
 
   const logout = () => {
     localStorage.removeItem('token');
@@ -224,33 +236,48 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
 // --- Components ---
 
-const GlassCard = React.memo(({ children, className, onClick, ...props }: any) => (
-  <motion.div 
-    whileHover={onClick ? { scale: 1.01, translateY: -2 } : {}}
-    whileTap={onClick ? { scale: 0.98 } : {}}
-    onClick={onClick}
-    className={cn(
-      "bg-[#1e1e22] backdrop-blur-md border border-white/20 rounded-[28px] shadow-sm overflow-hidden",
-      onClick && "cursor-pointer",
-      className
-    )}
-    {...props}
-  >
-    {children}
-  </motion.div>
-));
+const GlassCard = React.memo(({ children, className, onClick, hover = true, ...props }: any) => {
+  const hasPadding = className && (
+    className.includes('p-') || 
+    className.includes('px-') || 
+    className.includes('py-')
+  );
+  return (
+    <motion.div 
+      whileHover={onClick && hover ? { 
+        scale: 1.01, 
+        transition: { type: "spring", stiffness: 300, damping: 20 }
+      } : {}}
+      whileTap={onClick && hover ? { scale: 0.99 } : {}}
+      onClick={onClick}
+      className={cn(
+        "relative bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-[2.5rem] shadow-[0_15px_30px_rgba(0,0,0,0.4)] inner-glow group/glass scanline overflow-hidden",
+        !hasPadding && "p-6",
+        onClick && "cursor-pointer",
+        className
+      )}
+      {...props}
+    >
+      <div className="absolute inset-0 bg-gradient-to-br from-white/[0.08] to-transparent pointer-events-none" />
+      <div className="absolute -inset-full bg-gradient-to-tr from-transparent via-white/5 to-transparent rotate-45 translate-x-[-100%] group-hover/glass:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
+      <div className="relative z-10 h-full">
+        {children}
+      </div>
+    </motion.div>
+  );
+});
 
 const Button = React.memo(({ children, className, variant = 'primary', ...props }: any) => {
   const variants = {
-    primary: "bg-blue-800 text-white hover:bg-blue-700 shadow-lg",
-    gold: "bg-amber-500 text-black font-bold hover:bg-amber-400 shadow-lg shadow-amber-500/20",
-    outline: "border border-white/30 text-white hover:bg-white/10",
-    ghost: "text-zinc-400 hover:text-white hover:bg-white/10",
-    danger: "bg-red-600 text-white hover:bg-red-700"
+    primary: "bg-blue-600/90 text-white hover:bg-blue-500 shadow-[0_0_20px_-5px_rgba(37,99,235,0.4)]",
+    gold: "bg-gold text-black font-black hover:bg-gold-light shadow-[0_0_20px_-5px_rgba(255,184,0,0.5)] uppercase tracking-[0.1em]",
+    outline: "border border-white/20 text-white hover:bg-white/5 backdrop-blur-sm",
+    ghost: "text-text-secondary hover:text-white hover:bg-white/5",
+    danger: "bg-red-500/90 text-white hover:bg-red-400 shadow-[0_0_20px_-5px_rgba(239,68,68,0.4)]"
   };
   return (
     <button 
-      className={cn("px-6 py-3 rounded-full font-bold transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center tracking-wide text-sm", variants[variant as keyof typeof variants], className)}
+      className={cn("px-8 py-4 rounded-2xl font-bold transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2", variants[variant as keyof typeof variants], className)}
       {...props}
     >
       {children}
@@ -259,14 +286,14 @@ const Button = React.memo(({ children, className, variant = 'primary', ...props 
 });
 
 const Input = React.memo(({ label, icon: Icon, ...props }: any) => (
-  <div className="space-y-1.5">
-    {label && <label className="text-sm font-semibold text-zinc-300 ml-1">{label}</label>}
-    <div className="relative">
-      {Icon && <Icon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />}
+  <div className="space-y-2">
+    {label && <label className="text-[10px] font-black text-text-secondary ml-4 uppercase tracking-[0.2em]">{label}</label>}
+    <div className="relative group">
+      {Icon && <Icon className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50 group-focus-within:text-gold transition-colors" />}
       <input 
         className={cn(
-          "w-full bg-[#2a2a30] border border-white/20 rounded-xl py-3 text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all",
-          Icon ? "pl-11 pr-4" : "px-4"
+          "w-full bg-black/40 border border-white/20 rounded-2xl py-4 text-white placeholder:text-white/20 focus:outline-none focus:border-gold/50 focus:ring-4 focus:ring-gold/5 transition-all",
+          Icon ? "pl-14 pr-6" : "px-6"
         )}
         {...props}
       />
@@ -281,403 +308,82 @@ const LandingPage = () => {
   const { logout } = useAuth();
 
   useEffect(() => {
-    // Automatically logout when reaching the main entry screen
     logout();
   }, [logout]);
 
   return (
-    <div className="min-h-screen bg-[#121214] flex flex-col items-center justify-center p-6 relative overflow-y-auto">
-      <div className="absolute inset-0 bg-blue-500/5 blur-[120px] rounded-full translate-x-1/2 -translate-y-1/2" />
+    <div className="min-h-screen bg-surface flex flex-col items-center justify-center p-6 relative overflow-hidden">
+      {/* Background Layers */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(0,240,255,0.08),transparent_50%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.01)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.01)_1px,transparent_1px)] bg-[size:100px_100px]" />
       
       <motion.div 
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md space-y-12 relative z-10"
+        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-lg space-y-16 relative z-10"
       >
-        <div className="text-center space-y-4">
-          <div className="w-20 h-20 bg-[#1e1e22] border border-white/20 rounded-3xl mx-auto flex items-center justify-center shadow-2xl">
-            <img src="/logo.svg" alt="Logo" className="w-12 h-12" referrerPolicy="no-referrer" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-black text-white tracking-tight uppercase px-4 leading-tight">S.V.S.N Siddhartha Institutions</h1>
-            <p className="text-zinc-400 text-xs mt-2 uppercase tracking-[0.2em] font-bold">Portals Gateway</p>
+        <div className="text-center space-y-8">
+          <motion.div 
+            animate={{ 
+              scale: [1, 1.05, 1],
+            }}
+            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            className="w-28 h-28 bg-surface-variant/40 border border-gold/25 rounded-[2.5rem] mx-auto flex items-center justify-center shadow-[0_20px_40px_rgba(255,184,0,0.15)] inner-glow relative"
+          >
+            <div className="absolute inset-0 bg-gold/5 blur-xl rounded-full" />
+            <img src="/logo.svg" alt="Logo" className="w-16 h-16 relative z-10 drop-shadow-[0_0_10px_rgba(255,184,0,0.4)]" referrerPolicy="no-referrer" />
+          </motion.div>
+          <div className="space-y-3">
+            <h1 className="text-3xl sm:text-4xl font-display font-black text-white uppercase tracking-tighter leading-none italic [text-shadow:0_10px_20px_rgba(0,0,0,0.5)]">
+              S.V.S.N Siddhartha 
+              <span className="block text-gold glow-text">Institutions</span>
+            </h1>
+            <div className="flex items-center justify-center gap-4">
+              <div className="h-[2px] w-12 bg-gradient-to-r from-transparent via-gold/50 to-transparent" />
+              <p className="text-gold text-[11px] uppercase font-black tracking-[0.4em] animate-pulse">S.V.S.N INSTITUTIONS // HUB</p>
+              <div className="h-[2px] w-12 bg-gradient-to-r from-transparent via-gold/50 to-transparent" />
+            </div>
           </div>
         </div>
 
         <div className="space-y-6">
-          {/* Head Administration First */}
-          <div className="pb-6 border-b border-white/5">
-            <motion.button
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              onClick={() => navigate('/login-head')}
-              className="w-full p-6 bg-gradient-to-br from-amber-500/10 to-transparent border border-amber-500/20 rounded-[28px] hover:from-amber-500/20 transition-all flex items-center gap-4 text-left active:scale-95 group shadow-xl"
-            >
-              <div className="w-14 h-14 bg-amber-500 rounded-2xl flex items-center justify-center text-black shadow-[0_0_20px_rgba(245,158,11,0.3)] group-hover:scale-110 transition-transform">
-                <Lock className="w-7 h-7" />
-              </div>
-              <div className="flex-1">
-                <h3 className="font-black text-xl text-white uppercase tracking-tight">Head Administration</h3>
-                <p className="text-[10px] text-amber-500/60 uppercase tracking-[0.2em] font-black mt-1">
-                  Protected Management Entry
-                </p>
-              </div>
-              <ChevronRight className="w-6 h-6 text-amber-500/40 group-hover:text-amber-500 transition-all" />
-            </motion.button>
-          </div>
-
-          {/* Branches (Students & Teachers) */}
-          <div className="space-y-3">
-            <p className="text-[10px] text-zinc-500 uppercase tracking-[0.3em] font-black text-center mb-4">Academic Branches</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
             {BRANCHES.map((branch, idx) => (
-              <motion.button
+              <motion.div
                 key={branch.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.2 + (idx * 0.1) }}
-                onClick={() => navigate(`/login/${branch.id}?role=STUDENT`)}
-                className="w-full group p-5 bg-[#1e1e22] border border-white/10 rounded-[28px] hover:bg-zinc-800 transition-all flex items-center gap-4 text-left active:scale-95"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 + (idx * 0.1), duration: 0.6 }}
               >
-                <div className="w-12 h-12 bg-black border border-white/10 rounded-2xl flex items-center justify-center text-white/80 group-hover:text-amber-400 group-hover:scale-110 transition-all">
-                  <branch.icon className="w-6 h-6" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-bold text-lg text-white">{branch.name}</h3>
-                  <p className="text-[10px] text-zinc-400 uppercase tracking-widest leading-none mt-1">
-                    Student & Teacher Portal
-                  </p>
-                </div>
-                <ChevronRight className="w-5 h-5 text-zinc-400 group-hover:text-amber-400 transition-colors" />
-              </motion.button>
+                <GlassCard
+                  onClick={() => navigate(`/login/${branch.id}?role=STUDENT`)}
+                  className="p-8 border-white/5 hover:border-hologram/40 group h-full transition-all duration-500 hover:bg-hologram/5"
+                >
+                  <div className="space-y-6">
+                    <div className="w-14 h-14 bg-white/5 rounded-2xl flex items-center justify-center group-hover:text-gold group-hover:bg-gold/10 group-hover:scale-105 transition-all duration-500 shadow-inner">
+                      <branch.icon className="w-7 h-7" />
+                    </div>
+                    <div>
+                      <h3 className="font-display font-black text-lg text-white leading-tight uppercase group-hover:tracking-wider transition-all">{branch.name}</h3>
+                      <div className="flex items-center gap-2 mt-2">
+                        <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse shadow-emerald-glow" />
+                        <p className="text-[10px] text-emerald-500 uppercase tracking-widest font-black">System Ready</p>
+                      </div>
+                    </div>
+                  </div>
+                </GlassCard>
+              </motion.div>
             ))}
           </div>
         </div>
-      </motion.div>
-    </div>
-  );
-};
 
-const HeadLoginPage = () => {
-  const navigate = useNavigate();
-  const { user, login } = useAuth();
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'PHONE' | 'SECURITY_CHECKS' | 'OTP'>('PHONE');
-  const [securityStep, setSecurityStep] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [serverMessage, setServerMessage] = useState('');
-  const [testOtp, setTestOtp] = useState<string | null>(null);
-
-  const securityLayers = [
-    { name: "NEURAL HANDSHAKE", icon: Fingerprint, delay: 600 },
-    { name: "QUANTUM ENCRYPTION", icon: ShieldCheck, delay: 800 },
-    { name: "BIOMETRIC OVERRIDE", icon: Eye, delay: 500 },
-    { name: "CENTRAL FIREWALL AUTH", icon: Lock, delay: 700 },
-    { name: "SATELLITE DOWNLINK", icon: Globe, delay: 900 },
-    { name: "IDENTITY FRAGMENT RECOVERY", icon: Users, delay: 600 },
-    { name: "CRYPTOGRAPHIC VALIDATION", icon: Key, delay: 800 },
-    { name: "PROTOCOL FINALIZATION", icon: Zap, delay: 500 }
-  ];
-
-  useEffect(() => {
-    if (user && user.role === 'HEAD') {
-      navigate('/dashboard');
-    }
-  }, [user, navigate]);
-
-  const handlePhoneSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (phoneNumber.length < 10) {
-      setError('Invalid system identity number');
-      return;
-    }
-    setLoading(true);
-    setError('');
-    
-    try {
-      const response = await fetchApi('/api/auth/send-otp', {
-        method: 'POST',
-        body: JSON.stringify({ phoneNumber })
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setServerMessage(data.message);
-        if (data.debug_otp) {
-          setTestOtp(data.debug_otp);
-        }
-        setStep('SECURITY_CHECKS');
-        startSecurityChecks();
-      } else {
-        const data = await response.json();
-        setError(data.message || 'Identity broadcast failure');
-      }
-    } catch (err) {
-      setError('Neural network error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const startSecurityChecks = async () => {
-    for (let i = 0; i < securityLayers.length; i++) {
-        setSecurityStep(i);
-        await new Promise(r => setTimeout(r, securityLayers[i].delay));
-    }
-    setStep('OTP');
-  };
-
-  const handleOtpSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (otp.length !== 6) {
-      setError('Invalid Access Token');
-      return;
-    }
-    setLoading(true);
-    setError('');
-
-    try {
-      const response = await fetchApi('/api/auth/verify-otp', {
-        method: 'POST',
-        body: JSON.stringify({ phoneNumber, otp })
-      });
-
-      const data = await response.json();
-      if (response.ok) {
-        localStorage.setItem('branch', 'Techno');
-        login(data.user, data.token);
-        navigate('/dashboard');
-      } else {
-        setError(data.message || 'System Rejection: Access Denied');
-      }
-    } catch (err) {
-      setError('Core Link Failure');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="min-h-screen bg-[#050505] flex flex-col items-center justify-center p-6 relative overflow-hidden font-sans">
-      {/* 2070 Futuristic Grid Background */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-amber-500/5 via-transparent to-transparent opacity-30" />
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]" />
-      </div>
-
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-lg relative z-10"
-      >
-        <div className="text-center mb-12">
-            <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-                className="w-24 h-24 border-2 border-amber-500/20 rounded-full mx-auto mb-6 flex items-center justify-center relative"
-            >
-                <div className="absolute inset-0 border-t-2 border-amber-500 rounded-full animate-pulse shadow-[0_0_15px_rgba(245,158,11,0.5)]" />
-                <div className="w-16 h-16 bg-amber-500 rounded-2xl flex items-center justify-center text-black shadow-[0_0_30px_rgba(245,158,11,0.4)]">
-                    <ShieldCheck className="w-8 h-8" />
-                </div>
-            </motion.div>
-            <h1 className="text-3xl font-black text-white uppercase tracking-[-0.05em] mb-2 italic">Protocol 2070</h1>
-            <p className="text-amber-500/60 text-[10px] font-black uppercase tracking-[0.5em]">High-Tier Administration Portal</p>
+        <div className="flex flex-col items-center gap-4 text-center">
+            <div className="h-px w-full max-w-[200px] bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+            <p className="text-[9px] text-text-muted uppercase tracking-[0.5em] font-black italic">
+               SECURE CONNECTION // SCHOOL SERVER
+            </p>
         </div>
-
-        <AnimatePresence mode="wait">
-            {step === 'PHONE' && (
-                <motion.div
-                    key="phone"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                >
-                    <GlassCard className="p-8 border-amber-500/20 bg-amber-500/5 bg-opacity-20">
-                        <div className="flex items-center gap-4 mb-10 pb-6 border-b border-white/5">
-                            <div className="p-3 bg-amber-500/10 rounded-xl text-amber-500">
-                                <Activity className="w-6 h-6" />
-                            </div>
-                            <div>
-                                <h3 className="text-white font-black uppercase tracking-tight text-lg">System Identity</h3>
-                                <p className="text-[10px] text-zinc-500 uppercase font-bold tracking-widest leading-none mt-1">Verification Required</p>
-                            </div>
-                        </div>
-
-                        <form onSubmit={handlePhoneSubmit} className="space-y-6">
-                            <div className="space-y-3">
-                                <label className="text-[10px] uppercase font-black text-zinc-500 ml-4 tracking-[0.3em]">Administrator Number</label>
-                                <div className="relative group">
-                                    <input 
-                                        type="tel"
-                                        value={phoneNumber}
-                                        onChange={(e) => setPhoneNumber(e.target.value)}
-                                        placeholder="+91 00000 00000"
-                                        className="w-full h-16 bg-black border-2 border-white/5 rounded-[24px] px-8 text-xl focus:outline-none focus:border-amber-500/50 transition-all font-black text-white placeholder:text-zinc-800 tracking-widest text-center shadow-inner"
-                                        required
-                                    />
-                                    <div className="absolute inset-0 rounded-[24px] pointer-events-none group-focus-within:shadow-[0_0_20px_rgba(245,158,11,0.1)] transition-all" />
-                                </div>
-                            </div>
-
-                            {error && (
-                                <motion.div 
-                                    initial={{ scale: 0.9, opacity: 0 }}
-                                    animate={{ scale: 1, opacity: 1 }}
-                                    className="flex items-center gap-2 justify-center bg-red-500/10 p-4 rounded-xl border border-red-500/20"
-                                >
-                                    <AlertCircle className="w-4 h-4 text-red-500" />
-                                    <p className="text-red-500 text-[10px] font-black uppercase tracking-widest">{error}</p>
-                                </motion.div>
-                            )}
-
-                            <Button type="submit" variant="gold" className="w-full h-16 text-sm uppercase tracking-[0.3em] font-black shadow-[0_10px_30px_rgba(245,158,11,0.2)]">
-                                Initiate Handshake
-                            </Button>
-                        </form>
-                    </GlassCard>
-                </motion.div>
-            )}
-
-            {step === 'SECURITY_CHECKS' && (
-                <motion.div
-                    key="security"
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 1.05 }}
-                    className="space-y-4"
-                >
-                    <GlassCard className="p-8 border-amber-500/30 bg-black/40">
-                        <div className="text-center mb-8">
-                            <h3 className="text-white font-black uppercase tracking-[0.2em] mb-2">Multilayer Validation</h3>
-                            <div className="flex gap-1 justify-center">
-                                {securityLayers.map((_, i) => (
-                                    <div key={i} className={cn(
-                                        "h-1.5 w-8 rounded-full transition-all duration-500",
-                                        i <= securityStep ? "bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]" : "bg-white/5"
-                                    )} />
-                                ))}
-                            </div>
-                        </div>
-
-                        <div className="space-y-3">
-                            {securityLayers.map((layer, i) => (
-                                <motion.div 
-                                    key={layer.name}
-                                    initial={{ opacity: 0, x: -10 }}
-                                    animate={{ 
-                                        opacity: i <= securityStep ? 1 : 0.3,
-                                        x: i <= securityStep ? 0 : -10
-                                    }}
-                                    className={cn(
-                                        "flex items-center gap-4 p-4 rounded-2xl border transition-all",
-                                        i === securityStep ? "bg-amber-500/10 border-amber-500/30" : "bg-white/5 border-transparent"
-                                    )}
-                                >
-                                    <div className={cn(
-                                        "p-2 rounded-lg",
-                                        i <= securityStep ? "text-amber-500" : "text-zinc-700"
-                                    )}>
-                                        <layer.icon className="w-5 h-5" />
-                                    </div>
-                                    <span className={cn(
-                                        "text-[10px] font-black uppercase tracking-widest flex-1",
-                                        i <= securityStep ? "text-white" : "text-zinc-700"
-                                    )}>{layer.name}</span>
-                                    {i < securityStep && <CheckCircle2 className="w-4 h-4 text-amber-500" />}
-                                    {i === securityStep && <div className="w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />}
-                                </motion.div>
-                            ))}
-                        </div>
-                    </GlassCard>
-                </motion.div>
-            )}
-
-            {step === 'OTP' && (
-                <motion.div
-                    key="otp"
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                >
-                    <GlassCard className="p-8 border-amber-500/20 bg-black/40 relative">
-                        {(serverMessage || testOtp) && (
-                          <motion.div 
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            className="absolute -top-14 left-0 right-0 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-center overflow-hidden shadow-xl"
-                          >
-                            <p className="text-[9px] text-amber-500 font-black uppercase tracking-[0.2em] leading-tight">
-                              {serverMessage}
-                              {testOtp && <span className="block mt-1 text-white underline">Development Bypass Key: {testOtp}</span>}
-                            </p>
-                          </motion.div>
-                        )}
-                        <div className="text-center mb-10">
-                            <h3 className="text-white font-black uppercase tracking-[0.2em] mb-2 text-xl italic">Neural Access Token</h3>
-                            <p className="text-[10px] text-zinc-500 uppercase font-bold tracking-[0.2em]">Sent to +91 ******{phoneNumber.slice(-4)}</p>
-                        </div>
-
-                        <form onSubmit={handleOtpSubmit} className="space-y-8">
-                            <div className="space-y-4">
-                                <div className="flex justify-between gap-3">
-                                    {[...Array(6)].map((_, i) => (
-                                        <input
-                                            key={i}
-                                            autoFocus={i === 0}
-                                            type="text"
-                                            maxLength={1}
-                                            value={otp[i] || ''}
-                                            onChange={(e) => {
-                                                const val = e.target.value;
-                                                if (/^\d*$/.test(val)) {
-                                                    const newOtp = otp.split('');
-                                                    newOtp[i] = val;
-                                                    setOtp(newOtp.join('').slice(0, 6));
-                                                    if (val && e.target.nextSibling) {
-                                                        (e.target.nextSibling as HTMLInputElement).focus();
-                                                    }
-                                                }
-                                            }}
-                                            className="w-12 h-16 bg-black border-2 border-white/10 rounded-2xl text-center text-2xl font-black text-amber-500 focus:border-amber-500 focus:outline-none transition-all shadow-[0_0_15px_rgba(0,0,0,0.5)]"
-                                        />
-                                    ))}
-                                </div>
-                                <p className="text-center text-zinc-600 text-[10px] uppercase font-black tracking-widest animate-pulse">Waiting for network broadcast...</p>
-                            </div>
-
-                            {error && (
-                                <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl flex items-center justify-center gap-2">
-                                    <AlertCircle className="w-4 h-4 text-red-500" />
-                                    <p className="text-red-500 text-[10px] font-black uppercase tracking-widest">{error}</p>
-                                </div>
-                            )}
-
-                            <Button type="submit" variant="gold" className="w-full h-16 text-sm uppercase tracking-[0.3em] font-black" disabled={loading}>
-                                {loading ? "Finalizing Entry..." : "Unlock Archive"}
-                            </Button>
-
-                            <button
-                                type="button"
-                                onClick={() => setStep('PHONE')}
-                                className="w-full text-zinc-600 text-[10px] uppercase font-black tracking-widest hover:text-white transition-colors"
-                            >
-                                Re-verify Identity
-                            </button>
-                        </form>
-                    </GlassCard>
-                </motion.div>
-            )}
-        </AnimatePresence>
-
-        <button 
-            onClick={() => navigate('/')} 
-            className="w-full mt-8 flex items-center justify-center gap-2 text-zinc-600 hover:text-white transition-all group"
-        >
-            <ChevronRight className="w-4 h-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
-            <span className="text-[10px] uppercase font-black tracking-[0.3em]">Exit Protocol</span>
-        </button>
       </motion.div>
     </div>
   );
@@ -688,27 +394,22 @@ const ActualLoginPage = () => {
   const [searchParams] = React.useMemo(() => [new URLSearchParams(window.location.search)], []);
   const navigate = useNavigate();
   const { user, login } = useAuth();
+  
+  // States
   const [role, setRole] = useState<UserRole>((searchParams.get('role') as UserRole) || 'STUDENT');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-
-  const availableRoles = useMemo(() => {
-    return ['STUDENT', 'TEACHER'];
-  }, []);
-
-  useEffect(() => {
-    if (role === 'HEAD') setRole('STUDENT');
-  }, []);
+  
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const availableRoles: UserRole[] = ['STUDENT', 'TEACHER', 'HEAD'];
+
   useEffect(() => {
-    if (user) {
-      navigate('/dashboard');
-    }
+    if (user) navigate('/dashboard');
   }, [user, navigate]);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleStandardLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
@@ -725,89 +426,124 @@ const ActualLoginPage = () => {
         login(data.user, data.token);
         navigate('/dashboard');
       } else {
-        setError(data.message || 'Login failed');
+        setError(data.message || 'Identity rejected');
       }
-    } catch (err: any) {
-      console.error("Login Error:", err);
-      setError('Connection failed. Please try again.');
+    } catch (err) {
+      setError('Connection failed');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#121214] flex flex-col items-center justify-center p-6 relative overflow-y-auto">
-      <div className="absolute inset-0 bg-blue-500/5 blur-[120px] rounded-full translate-x-1/2 -translate-y-1/2" />
+    <div className="min-h-screen bg-surface flex flex-col items-center justify-center p-6 relative overflow-hidden">
+      {/* Background Layers */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(0,184,255,0.05),transparent_70%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:40px_40px] opacity-20" />
       
       <motion.div 
-        initial={{ opacity: 0, scale: 0.98 }}
+        initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         className="w-full max-w-md relative z-10"
       >
-        <div className="text-center mb-10">
+        <div className="text-center mb-12">
           <button 
             onClick={() => navigate('/')} 
-            className="inline-flex items-center gap-2 text-zinc-400 hover:text-white mb-6 p-2 rounded-full hover:bg-white/5 transition-all active:scale-95"
+            className="group inline-flex items-center gap-3 text-text-muted hover:text-white mb-8 px-5 py-2.5 rounded-2xl hover:bg-white/5 border border-transparent hover:border-white/10 transition-all outline-none"
           >
-            <ChevronRight className="w-4 h-4 rotate-180" />
-            <span className="text-[10px] uppercase font-black tracking-widest">Back to Entry</span>
+            <ChevronRight className="w-4 h-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
+            <span className="text-[10px] uppercase font-black tracking-[0.3em]">School Hub</span>
           </button>
-          <div className="w-20 h-20 bg-[#1e1e22] border border-white/20 rounded-3xl mx-auto flex items-center justify-center shadow-2xl mb-4">
-            <img src="/logo.svg" alt="Logo" className="w-12 h-12" referrerPolicy="no-referrer" />
+          
+          <motion.div 
+            animate={{ 
+                scale: [1, 1.05, 1],
+            }}
+            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            className="w-20 h-20 bg-surface-variant border border-gold/30 rounded-3xl mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(255,184,0,0.15)] mb-6 inner-glow relative"
+          >
+            <School className="w-12 h-12 text-gold drop-shadow-[0_0_10px_rgba(255,184,0,0.4)]" />
+          </motion.div>
+          
+          <div className="space-y-1">
+            <h2 className="text-2xl sm:text-3xl font-display font-black uppercase tracking-tighter text-white">
+                {branchId} <span className="text-gold glow-text">Portal</span>
+            </h2>
+            <div className="flex items-center justify-center gap-3">
+                <span className="h-0.5 w-6 bg-hologram/40" />
+                <p className="text-hologram text-[11px] font-black uppercase tracking-[0.3em] font-sans">Access Granted</p>
+                <span className="h-0.5 w-6 bg-hologram/40" />
+            </div>
           </div>
-          <h2 className="text-xl font-black uppercase tracking-tight text-white">{branchId} Portal</h2>
         </div>
 
-        <GlassCard className="p-6 border-white/10">
-          <div className="flex bg-[#0a0a0a] rounded-full p-1.5 mb-8 border border-white/5">
-            {availableRoles.map((r) => (
-              <button
-                key={r}
-                onClick={() => setRole(r as UserRole)}
-                className={cn(
-                  "flex-1 py-2.5 rounded-full text-[10px] font-black uppercase transition-all tracking-wider",
-                  role === r ? "bg-blue-500 text-white shadow-lg" : "text-zinc-500 hover:text-zinc-300"
-                )}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-
-          <form onSubmit={handleLogin} className="space-y-6">
-            <div className="space-y-2">
-              <label className="text-[10px] uppercase font-black text-zinc-400 ml-4 tracking-[0.2em]">Authentication ID</label>
-              <input 
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Ex: 24SVSN101"
-                className="w-full h-14 bg-[#2a2a30] border border-white/20 rounded-[28px] px-8 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all font-bold text-white placeholder:text-zinc-600"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-[10px] uppercase font-black text-zinc-400 ml-4 tracking-[0.2em]">Security Key</label>
-              <input 
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full h-14 bg-[#2a2a30] border border-white/20 rounded-[28px] px-8 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all font-bold text-white placeholder:text-zinc-600"
-                required
-              />
-            </div>
-            {error && (
-              <div className="flex items-center gap-2 justify-center bg-red-500/10 p-3 rounded-2xl border border-red-500/20">
-                <AlertCircle className="w-4 h-4 text-red-400" />
-                <p className="text-red-400 text-[10px] font-black uppercase tracking-widest leading-none">{error}</p>
+        <GlassCard className={cn(
+            "p-10 border-white/10 bg-white/[0.04] scanline shadow-[0_25px_50px_rgba(0,0,0,0.6)]",
+            role === 'HEAD' && "border-gold/30 bg-gold/[0.02]"
+        )} hover={false}>
+            <div className="space-y-10">
+            <div className="flex bg-black/50 rounded-[2.5rem] p-1.5 border border-white/20 shadow-inner">
+                {availableRoles.map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => {
+                        setRole(r);
+                        setError('');
+                    }}
+                    className={cn(
+                      "flex-1 py-4 rounded-[2rem] text-[11px] font-black uppercase transition-all tracking-[0.2em] relative overflow-hidden",
+                      role === r 
+                        ? "bg-white/10 text-white shadow-[0_10px_30px_rgba(0,0,10,0.5)] border border-white/10" 
+                        : "text-white/40 hover:text-white"
+                    )}
+                  >
+                    {role === r && <motion.div layoutId="role-bg" className="absolute inset-0 bg-gradient-to-t from-gold/5 top-transparent" />}
+                    <span className="relative z-10">{r === 'HEAD' ? 'Principal' : r === 'TEACHER' ? 'Teacher' : 'Student'}</span>
+                  </button>
+                ))}
               </div>
-            )}
-            <Button type="submit" variant="gold" className="w-full h-14 text-sm uppercase tracking-widest font-black" disabled={loading}>
-              {loading ? "Verifying..." : "Enter Portal"}
-            </Button>
-          </form>
+
+                <form onSubmit={handleStandardLogin} className="space-y-8">
+                  <Input 
+                    label="Username" 
+                    icon={Fingerprint}
+                    value={username}
+                    onChange={(e: any) => setUsername(e.target.value)}
+                    placeholder="Enter your ID"
+                    required
+                  />
+                  <Input 
+                    label="Password" 
+                    type="password"
+                    icon={Lock}
+                    value={password}
+                    onChange={(e: any) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    required
+                  />
+
+                  {error && (
+                    <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="bg-red-500/10 p-4 rounded-3xl border border-red-500/20 text-center">
+                      <p className="text-red-400 text-[10px] font-black uppercase tracking-widest">{error}</p>
+                    </motion.div>
+                  )}
+
+                  <Button type="submit" variant="gold" className="w-full h-20 rounded-[2rem]" disabled={loading}>
+                    {loading ? "Logging in..." : "Login to Portal"}
+                  </Button>
+                </form>
+            </div>
         </GlassCard>
+
+        <div className="mt-12 flex items-center justify-between px-6">
+            <div className="flex items-center gap-2">
+                <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                <span className="text-[8px] text-emerald-500/80 font-black uppercase tracking-[0.3em]">SECURE SYSTEM</span>
+            </div>
+            <p className="text-[8px] text-text-muted uppercase font-black tracking-[0.3em]">
+               School Management System V4.0
+            </p>
+        </div>
       </motion.div>
     </div>
   );
@@ -815,14 +551,115 @@ const ActualLoginPage = () => {
 
 // --- Dashboard ---
 
+const WelcomeDashboard = React.memo(({ students, branch }: { students: Student[], branch: BranchType }) => {
+  const stats = useMemo(() => {
+    const total = students.length;
+    const highPerf = students.filter(s => {
+      const allMarks = Object.values(s.marks || {}).flatMap(m => Object.values(m));
+      const avg = allMarks.length > 0 ? allMarks.reduce((a, b) => a + b, 0) / allMarks.length : 0;
+      return avg >= 80;
+    }).length;
+    return { total, highPerf };
+  }, [students]);
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-10">
+      <GlassCard className="p-5 sm:p-8 lg:p-10 group overflow-visible transition-all duration-500 hover:bg-white/[0.06] border-white/5 hover:border-hologram/30">
+        <div className="absolute -top-10 -right-10 w-40 h-40 bg-hologram/10 rounded-full blur-[80px] group-hover:bg-hologram/20 transition-all duration-700" />
+        <div className="relative z-10">
+            <div className="flex items-center justify-between mb-8">
+                <p className="text-[10px] font-black uppercase tracking-wider text-hologram/60">Total Students</p>
+                <div className="p-3 bg-hologram/10 rounded-2xl">
+                    <Users className="w-5 h-5 text-hologram" />
+                </div>
+            </div>
+            <div className="flex items-end gap-3 mb-6">
+              <span className="text-4xl sm:text-5xl font-display font-black text-white italic tracking-tighter drop-shadow-xl">{stats.total}</span>
+              <span className="text-hologram/40 font-black uppercase text-[10px] mb-3 tracking-wider">Students</span>
+            </div>
+            <div className="space-y-4">
+                <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+                    <motion.div 
+                        initial={{ width: 0 }}
+                        animate={{ width: "100%" }}
+                        transition={{ duration: 2, delay: 0.5 }}
+                        className="h-full bg-gradient-to-r from-hologram to-transparent" 
+                    />
+                </div>
+                <p className="text-[9px] text-zinc-500 uppercase font-black tracking-widest leading-relaxed">Total students officially enrolled in this school block.</p>
+            </div>
+        </div>
+      </GlassCard>
+
+      <GlassCard className="p-5 sm:p-8 lg:p-10 group overflow-visible transition-all duration-500 hover:bg-gold/5 border-white/5 hover:border-gold/30">
+        <div className="absolute -top-10 -right-10 w-40 h-40 bg-gold/10 rounded-full blur-[80px] group-hover:bg-gold/20 transition-all duration-700" />
+        <div className="relative z-10">
+            <div className="flex items-center justify-between mb-8">
+                <p className="text-[10px] font-black uppercase tracking-wider text-gold/60">Top Performers</p>
+                <div className="p-3 bg-gold/10 rounded-2xl">
+                    <Trophy className="w-5 h-5 text-gold" />
+                </div>
+            </div>
+            <div className="flex items-end gap-4 mb-6">
+              <span className="text-4xl sm:text-5xl font-display font-black text-gold italic tracking-tighter drop-shadow-xl">{stats.highPerf}</span>
+              <div className="mb-3">
+                  <span className="block text-gold/40 font-black uppercase text-[10px] tracking-wider">Rankers</span>
+                  <span className="text-[8px] text-emerald-500 font-black uppercase">+12% Since Last term</span>
+              </div>
+            </div>
+            <div className="space-y-4">
+                <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+                    <motion.div 
+                        initial={{ width: 0 }}
+                        animate={{ width: `${(stats.highPerf / (stats.total || 1)) * 100}%` }}
+                        transition={{ duration: 2, delay: 0.7 }}
+                        className="h-full bg-gradient-to-r from-gold to-transparent" 
+                    />
+                </div>
+                <p className="text-[9px] text-zinc-500 uppercase font-black tracking-widest leading-relaxed">Total outstanding rankers with marks above 80%.</p>
+            </div>
+        </div>
+      </GlassCard>
+
+      <GlassCard className="p-5 sm:p-8 lg:p-10 group overflow-visible transition-all duration-500 hover:bg-blue-600/5 border-white/5 hover:border-blue-400/30">
+        <div className="absolute -top-10 -right-10 w-40 h-40 bg-blue-400/10 rounded-full blur-[80px] group-hover:bg-blue-400/20 transition-all duration-700" />
+        <div className="relative z-10">
+            <div className="flex items-center justify-between mb-8">
+                <p className="text-[10px] font-black uppercase tracking-wider text-blue-400/60">School Network</p>
+                <div className="p-3 bg-blue-400/10 rounded-2xl">
+                    <ShieldCheck className="w-5 h-5 text-blue-400" />
+                </div>
+            </div>
+            <div className="flex items-end gap-4 mb-6">
+              <span className="text-4xl sm:text-5xl font-display font-black text-blue-400 italic tracking-tighter drop-shadow-xl">ACTIVE</span>
+              <div className="mb-3">
+                  <span className="block text-blue-400/40 font-black uppercase text-[10px] tracking-wider">Status</span>
+                  <span className="text-[8px] text-blue-400 font-black uppercase tracking-wider">Online</span>
+              </div>
+            </div>
+            <div className="space-y-4">
+                <div className="flex gap-1">
+                    {[...Array(12)].map((_, i) => (
+                        <div key={i} className="h-1 flex-1 bg-blue-400/20 rounded-full overflow-hidden">
+                            <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 1 + (i * 0.1) }} className="h-full bg-blue-400 origin-left" />
+                        </div>
+                    ))}
+                </div>
+                <p className="text-[9px] text-zinc-500 uppercase font-black tracking-widest leading-relaxed">Our educational databases and parent networks are online and active.</p>
+            </div>
+        </div>
+      </GlassCard>
+    </div>
+  );
+});
+
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, students, examConfigs, loading, isAuthReady, logout } = useAuth();
   const [currentBranch, setCurrentBranch] = useState<BranchType>((localStorage.getItem('branch') as BranchType) || 'Techno');
   const [showProfileEdit, setShowProfileEdit] = useState(false);
-  const [activeTab, setActiveTab] = useState<'DASHBOARD' | 'STUDENTS' | 'CERTIFICATES' | 'REPORTS' | 'MANAGEMENT' | 'EXAM_CONFIG' | 'CERT_CONFIG'>('DASHBOARD');
+  const [activeTab, setActiveTab] = useState<'DASHBOARD' | 'STUDENTS' | 'CERTIFICATES' | 'REPORTS' | 'MANAGEMENT' | 'EXAM_CONFIG' | 'CERT_CONFIG' | 'ATTENDANCE'>('DASHBOARD');
   const [studentCert, setStudentCert] = useState<Student | null>(null);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showExamConfig, setShowExamConfig] = useState(false);
   const [showCertConfig, setShowCertConfig] = useState(false);
 
@@ -833,9 +670,7 @@ const Dashboard = () => {
   }, []);
 
   useEffect(() => {
-    if (isAuthReady && !user) {
-      navigate('/');
-    }
+    if (isAuthReady && !user) navigate('/');
     const storedBranch = localStorage.getItem('branch') as BranchType;
     if (storedBranch) setCurrentBranch(storedBranch);
   }, [isAuthReady, user, navigate]);
@@ -845,289 +680,206 @@ const Dashboard = () => {
     localStorage.setItem('branch', newBranch);
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
-  };
-
   const branchStudents = useMemo(() => students.filter(s => s.branch === currentBranch), [students, currentBranch]);
 
-  if (loading || !isAuthReady) return <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center text-white">Loading...</div>;
+  const menuItems = [
+    { id: 'DASHBOARD', label: 'Dashboard', icon: School },
+    { id: 'STUDENTS', label: 'Students & Grades', icon: Users, roles: ['HEAD', 'TEACHER'] },
+    { id: 'ATTENDANCE', label: 'Attendance Tracker', icon: Calendar, roles: ['HEAD', 'TEACHER'] },
+    { id: 'CERTIFICATES', label: 'Certificates & Achievements', icon: Award },
+    { id: 'EXAM_CONFIG', label: 'Configure Exams', icon: Cpu, roles: ['HEAD', 'TEACHER'], action: () => setShowExamConfig(true) },
+    { id: 'CERT_CONFIG', label: 'School Settings', icon: Zap, roles: ['HEAD'], action: () => setShowCertConfig(true) }
+  ];
+
+  if (loading || !isAuthReady) return (
+    <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-6">
+      <div className="w-16 h-16 border-2 border-gold/10 border-t-gold rounded-full animate-spin shadow-gold-glow" />
+      <p className="text-[10px] uppercase font-black tracking-[0.5em] text-gold animate-pulse">Establishing Connection</p>
+    </div>
+  );
+  
   if (!user) return null;
+  const subjects = BRANCH_SUBJECTS[user.branch || 'Techno'] || [];
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col md:flex-row relative overflow-x-hidden pb-16 md:pb-0">
-      {/* Android Style Header */}
-      <div className="md:hidden flex items-center justify-between p-4 bg-[#0a0a0a] sticky top-0 z-40 border-b border-white/5">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 flex items-center justify-center">
-            <img src="/logo.svg" alt="Logo" className="w-full h-full" referrerPolicy="no-referrer" />
-          </div>
-          <h1 className="font-bold text-[10px] uppercase tracking-[0.2em] text-zinc-300">S.V.S.N Siddhartha</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          {user.role === 'HEAD' && (
-            <button onClick={() => setShowProfileEdit(true)} className="p-2 hover:bg-white/10 rounded-full">
-              <Settings className="w-5 h-5 text-zinc-400" />
-            </button>
-          )}
-          <button onClick={handleLogout} className="p-2 hover:bg-red-500/10 rounded-full text-red-400">
-            <LogOut className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Sidebar (Tablet/Desktop) */}
-      <div className="hidden md:flex w-80 bg-[#121214] border-r border-white/10 p-8 flex-col shadow-2xl sticky top-0 h-screen overflow-y-auto">
-        <div className="flex items-center gap-3 mb-12">
-          <div className="w-12 h-12 flex items-center justify-center">
-            <img src="/logo.svg" alt="Logo" className="w-full h-full" referrerPolicy="no-referrer" />
-          </div>
-          <div className="flex-1">
-            <h1 className="font-black text-xs uppercase tracking-tighter leading-none mb-1 text-white">S.V.S.N SIDDHARTHA INSTITUTION</h1>
+    <div className="min-h-screen bg-surface text-white flex flex-col md:flex-row relative">
+      <aside className="hidden md:flex w-80 bg-surface-raised/40 backdrop-blur-3xl border-r border-white/10 p-8 flex-col shadow-[15px_0_30px_rgba(0,0,0,0.4)] relative z-40">
+        <div className="absolute inset-0 bg-gradient-to-b from-gold/5 via-transparent to-transparent pointer-events-none" />
+        <div className="flex items-center gap-4 mb-16 px-2">
+          <motion.div 
+            whileHover={{ scale: 1.05 }}
+            transition={{ duration: 0.3 }}
+            className="w-14 h-14 bg-white/5 border border-gold/40 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(255,184,0,0.2)] inner-glow"
+          >
+            <School className="w-10 h-10 text-gold" />
+          </motion.div>
+          <div className="flex-1 min-w-0">
+            <h1 className="font-display font-black text-sm uppercase tracking-tighter text-white leading-tight mb-1">S.V.S.N <span className="text-gold">Siddhartha</span></h1>
             {user.role === 'STUDENT' ? (
-              <p className="text-[10px] text-zinc-400 uppercase tracking-[0.2em] font-bold">{currentBranch}</p>
+              <div className="flex items-center gap-2">
+                <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full shadow-emerald-glow animate-pulse" />
+                <p className="text-[8px] text-white/60 uppercase tracking-[0.3em] font-black">{currentBranch} Sector</p>
+              </div>
             ) : (
               <select 
                 value={currentBranch}
                 onChange={(e) => handleBranchChange(e.target.value as BranchType)}
-                className="bg-transparent text-[10px] text-amber-400 uppercase tracking-[0.2em] font-black focus:outline-none cursor-pointer"
+                className="bg-black/50 border border-white/20 text-[8px] text-gold uppercase tracking-[0.2em] font-black focus:outline-none cursor-pointer hover:bg-gold/10 transition-colors px-2 py-1.5 rounded-xl appearance-none"
               >
-                {BRANCHES.map(b => <option key={b.id} value={b.id} className="bg-[#121214]">{b.name}</option>)}
+                {BRANCHES.map(b => <option key={b.id} value={b.id} className="bg-surface">{b.name}</option>)}
               </select>
             )}
           </div>
         </div>
 
-        <nav className="flex-1 space-y-2">
-          <button 
-            onClick={() => { setActiveTab('DASHBOARD'); setIsMobileMenuOpen(false); }}
-            className={cn(
-              "w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm",
-              activeTab === 'DASHBOARD' ? "bg-amber-500/10 text-amber-400" : "text-zinc-400 hover:text-white hover:bg-white/5"
-            )}
-          >
-            <School className="w-5 h-5" /> Dashboard
-          </button>
-          {user.role !== 'STUDENT' && (
+        <nav className="flex-1 space-y-3">
+          {menuItems.filter(item => !item.roles || item.roles.includes(user.role)).map(item => (
             <button 
-              onClick={() => { setActiveTab('STUDENTS'); setIsMobileMenuOpen(false); }}
+              key={item.id}
+              onClick={() => {
+                if (item.action) item.action();
+                else setActiveTab(item.id as any);
+              }}
               className={cn(
-                "w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm",
-                activeTab === 'STUDENTS' ? "bg-amber-500/10 text-amber-400" : "text-zinc-400 hover:text-white hover:bg-white/5"
+                "w-full flex items-center gap-4 px-6 py-5 rounded-2xl font-black transition-all text-[11px] uppercase tracking-[0.3em] group",
+                activeTab === item.id 
+                  ? "bg-hologram/10 text-hologram border border-hologram/30 shadow-[0_10px_20px_rgba(0,240,255,0.1)] translate-x-1" 
+                  : "text-text-secondary hover:text-white hover:bg-white/2 hover:translate-x-1"
               )}
             >
-              <Users className="w-5 h-5" /> Students
+              <item.icon className={cn("w-5 h-5 transition-transform group-hover:scale-125", activeTab === item.id ? "text-hologram" : "text-text-muted")} />
+              {item.label}
+              {activeTab === item.id && (
+                <motion.div 
+                    layoutId="nav-glow" 
+                    className="absolute inset-0 bg-hologram/5 blur-md rounded-2xl pointer-events-none" 
+                />
+              )}
             </button>
-          )}
-          <button 
-            onClick={() => { setActiveTab('CERTIFICATES'); setIsMobileMenuOpen(false); }}
-            className={cn(
-              "w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm",
-              activeTab === 'CERTIFICATES' ? "bg-amber-500/10 text-amber-400" : "text-zinc-400 hover:text-white hover:bg-white/5"
-            )}
-          >
-            <Award className="w-5 h-5" /> Certificates
-          </button>
-          {user.role !== 'STUDENT' && (
-            <button 
-              onClick={() => { setShowExamConfig(true); setIsMobileMenuOpen(false); }}
-              className="w-full flex items-center gap-3 px-4 py-3 text-zinc-400 hover:text-white hover:bg-white/5 rounded-2xl font-bold transition-all text-sm"
-            >
-              <Settings className="w-5 h-5" /> Exam Settings
-            </button>
-          )}
-          {user.role === 'HEAD' && (
-            <button 
-              onClick={() => { setShowCertConfig(true); setIsMobileMenuOpen(false); }}
-              className="w-full flex items-center gap-3 px-4 py-3 text-zinc-400 hover:text-white hover:bg-white/5 rounded-2xl font-bold transition-all text-sm"
-            >
-              <Award className="w-5 h-5" /> Certificate Settings
-            </button>
-          )}
+          ))}
         </nav>
 
-        <div className="pt-6 border-t border-white/10">
-          <div className="flex items-center gap-3 mb-6 px-2">
-            <div className="w-10 h-10 rounded-full bg-blue-900 flex items-center justify-center border border-white/20">
-              <UserCircle className="w-6 h-6 text-white" />
+        <div className="pt-8 border-t border-white/5 space-y-8">
+          <div className="flex items-center gap-4 px-5 py-5 bg-black/40 rounded-3xl border border-white/10 shadow-inner group cursor-pointer hover:border-gold/30 transition-all">
+            <div className="w-12 h-12 rounded-2xl bg-gold/10 flex items-center justify-center border border-gold/20 inner-glow group-hover:shadow-[0_0_15px_rgba(255,184,0,0.3)] transition-all">
+              <UserCircle className="w-6 h-6 text-gold" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-sm truncate text-white">{user.name}</p>
-              <p className="text-[10px] text-zinc-400 uppercase font-bold tracking-widest">{user.role}</p>
+              <p className="font-black text-[11px] truncate text-white uppercase tracking-tight" title={user.name}>{user.name}</p>
+              <p className="text-[8px] text-text-muted uppercase font-black tracking-widest group-hover:text-gold/60 transition-colors">Credential: {user.role}</p>
             </div>
-            {user.role === 'HEAD' && (
-              <button onClick={() => setShowProfileEdit(true)} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-                <Settings className="w-4 h-4 text-zinc-500" />
-              </button>
-            )}
           </div>
-          <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-red-500/10 rounded-2xl font-bold transition-all text-sm">
-            <LogOut className="w-5 h-5" /> Logout
-          </button>
+          <Button variant="outline" className="w-full text-[10px] h-16 border-white/10 text-zinc-500 hover:border-red-500/40 hover:text-red-400 group rounded-3xl" onClick={() => { logout(); navigate('/'); }}>
+            <LogOut className="w-4 h-4 group-hover:rotate-180 transition-transform duration-500" /> Logout
+          </Button>
         </div>
-      </div>
+      </aside>
 
-      {/* Bottom Navigation (Modern Android Layout) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#121214]/90 backdrop-blur-xl border-t border-white/10 py-1 px-4 flex justify-around items-center z-50 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
-        <button 
-          onClick={() => setActiveTab('DASHBOARD')}
-          className={cn(
-            "flex flex-col items-center gap-1 p-2 rounded-2xl transition-all duration-300",
-            activeTab === 'DASHBOARD' ? "text-amber-400" : "text-zinc-500"
-          )}
-        >
-          <div className={cn("px-5 py-1 rounded-full transition-all", activeTab === 'DASHBOARD' ? "bg-amber-500/10" : "")}>
-            <School className="w-6 h-6" />
-          </div>
-          <span className={cn("text-[10px] font-black uppercase tracking-wider", activeTab === 'DASHBOARD' ? "text-amber-400" : "text-zinc-500")}>Home</span>
-        </button>
-        {user.role !== 'STUDENT' && (
-          <button 
-            onClick={() => setActiveTab('STUDENTS')}
-            className={cn(
-              "flex flex-col items-center gap-1 p-2 rounded-2xl transition-all duration-300",
-              activeTab === 'STUDENTS' ? "text-amber-400" : "text-zinc-500"
-            )}
-          >
-            <div className={cn("px-5 py-1 rounded-full transition-all", activeTab === 'STUDENTS' ? "bg-amber-500/10" : "")}>
-              <Users className="w-6 h-6" />
+      <main className="flex-1 h-screen overflow-y-auto relative custom-scrollbar">
+        <div className="absolute top-0 right-0 w-[50%] h-[30%] bg-blue-600/5 blur-[120px] pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-[40%] h-[40%] bg-gold/5 blur-[120px] pointer-events-none" />
+        
+        <div className="p-6 md:p-12 max-w-7xl mx-auto relative z-10 pb-32">
+          <header className="mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="space-y-2">
+              <p className="text-[10px] text-gold font-black uppercase tracking-[0.4em] mb-1">
+                {activeTab.replace('_', ' ')} // STATUS: ACTIVE
+              </p>
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-display font-black text-white uppercase tracking-tighter">
+                {activeTab === 'DASHBOARD' ? "Welcome back, " : ""}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-text-secondary">
+                  {activeTab === 'DASHBOARD' ? user.name.split(' ')[0] : activeTab.split('_').join(' ')}
+                </span>
+              </h1>
             </div>
-            <span className={cn("text-[10px] font-black uppercase tracking-wider", activeTab === 'STUDENTS' ? "text-amber-400" : "text-zinc-500")}>Users</span>
-          </button>
-        )}
-        <button 
-          onClick={() => setActiveTab('CERTIFICATES')}
-          className={cn(
-            "flex flex-col items-center gap-1 p-2 rounded-2xl transition-all duration-300",
-            activeTab === 'CERTIFICATES' ? "text-amber-400" : "text-zinc-500"
-          )}
-        >
-          <div className={cn("px-5 py-1 rounded-full transition-all", activeTab === 'CERTIFICATES' ? "bg-amber-500/10" : "")}>
-            <Award className="w-6 h-6" />
-          </div>
-          <span className={cn("text-[10px] font-black uppercase tracking-wider", activeTab === 'CERTIFICATES' ? "text-amber-400" : "text-zinc-500")}>Certs</span>
-        </button>
-        {user.role !== 'STUDENT' && (
-          <button 
-            onClick={() => setShowExamConfig(true)}
-            className="flex flex-col items-center gap-1 p-2 text-zinc-500"
-          >
-            <div className="px-5 py-1 rounded-full">
-              <Settings className="w-6 h-6" />
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-wider">Settings</span>
-          </button>
-        )}
-      </div>
-
-      {/* Main Content */}
-      <main className="flex-1 p-4 md:p-8 lg:p-12 overflow-y-auto w-full min-h-0">
-        <header className="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-4">
-          <div>
-            <h2 className="text-2xl md:text-3xl font-black text-white">Welcome back, {user.name.split(' ')[0]}!</h2>
-            <p className="text-zinc-400 text-sm font-medium">Monitoring {currentBranch} activities with high precision.</p>
-          </div>
-          <div className="flex gap-4 items-center">
-            {user.role === 'HEAD' && (
-              <div className="relative group">
-                <select 
-                  value={currentBranch}
-                  onChange={(e) => {
-                    const b = e.target.value as BranchType;
-                    setCurrentBranch(b);
-                    localStorage.setItem('branch', b);
-                  }}
-                  className="bg-amber-500/10 border border-amber-500/30 rounded-2xl px-6 py-2 text-xs font-black uppercase tracking-widest text-amber-500 focus:outline-none cursor-pointer appearance-none hover:bg-amber-500/20 transition-all shadow-[0_0_15px_rgba(245,158,11,0.1)]"
-                >
-                  {BRANCHES.map(b => (
-                    <option key={b.id} value={b.id} className="bg-[#121214]">{b.name}</option>
-                  ))}
-                </select>
-                <Globe className="absolute right-3 top-1/2 -translate-y-1/2 w-3 h-3 text-amber-500 pointer-events-none" />
+            
+            <div className="flex items-center gap-4 bg-white/5 rounded-2xl p-2 border border-white/5">
+              <div className="flex items-center gap-2 px-4 py-2 border-r border-white/10">
+                <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)] animate-pulse" />
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">Mainnet Link</span>
               </div>
-            )}
-            <div className="bg-[#1e1e22] border border-white/10 rounded-2xl px-4 py-2 flex items-center gap-3 w-fit shadow-lg px-6">
-              <div className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.5)]" />
-              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-300">Live Secure</span>
-            </div>
-          </div>
-        </header>
-
-        {user.role === 'STUDENT' ? (
-          activeTab === 'CERTIFICATES' ? (
-            <div className="flex flex-col items-center justify-center h-[60vh] space-y-6">
-              <div className="w-24 h-24 bg-amber-500/10 rounded-full flex items-center justify-center border border-amber-500/20">
-                <Award className="w-12 h-12 text-amber-500" />
-              </div>
-              <div className="text-center">
-                <h3 className="text-2xl font-black mb-2 text-white uppercase tracking-tight">Your Academic Certificate</h3>
-                <p className="text-zinc-400 mb-8 font-medium">Verify and export your official achievement credentials.</p>
-                <Button variant="gold" className="px-12 py-4 h-14" onClick={() => { 
-                  const student = user as any;
-                  const event = new CustomEvent('view-cert', { detail: student });
-                  window.dispatchEvent(event);
-                }}>
-                  <Award className="w-5 h-5 mr-3" /> Get Certificate
-                </Button>
+              <div className="px-4 py-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-text-secondary">100% Up</span>
               </div>
             </div>
-          ) : (
-            <StudentView student={user as any} examConfigs={examConfigs} />
-          )
-        ) : (
-          activeTab === 'DASHBOARD' ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <GlassCard className="p-8 border-white/10">
-                <p className="text-zinc-400 text-[10px] uppercase font-black tracking-widest mb-1">Total Students</p>
-                <h3 className="text-4xl font-black text-white">{branchStudents.length}</h3>
-              </GlassCard>
-              <GlassCard className="p-8 border-amber-500/20">
-                <p className="text-amber-500/60 text-[10px] uppercase font-black tracking-widest mb-1">Active Branch</p>
-                <h3 className="text-4xl font-black text-amber-500 uppercase">{currentBranch}</h3>
-              </GlassCard>
-              <GlassCard className="p-8 border-white/10">
-                <p className="text-zinc-400 text-[10px] uppercase font-black tracking-widest mb-1">Access Tier</p>
-                <h3 className="text-4xl font-black text-white uppercase tracking-tighter">{user.role}</h3>
-              </GlassCard>
-            </div>
-          ) : activeTab === 'STUDENTS' ? (
-            <ManagementView user={user} students={students} branch={currentBranch} examConfigs={examConfigs} />
-          ) : (
-            <CertificatesStaffView students={students} branch={currentBranch} examConfigs={examConfigs} />
-          )
-        )}
+          </header>
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              transition={{ duration: 0.4 }}
+            >
+              {user.role === 'STUDENT' ? (
+                activeTab === 'CERTIFICATES' ? (
+                  <div className="flex flex-col items-center justify-center h-[50vh] space-y-10">
+                    <div className="relative">
+                      <div className="absolute inset-0 bg-gold/20 blur-3xl rounded-full" />
+                      <div className="w-32 h-32 bg-gold/10 rounded-full flex items-center justify-center border border-gold/20 relative z-10 inner-glow gold-glow animate-pulse">
+                        <Award className="w-16 h-16 text-gold" />
+                      </div>
+                    </div>
+                    <div className="text-center space-y-4">
+                      <h3 className="text-xl sm:text-2xl font-display font-black text-white uppercase tracking-tight">Your Academic Credentials</h3>
+                      <p className="text-text-secondary font-medium max-w-sm mx-auto uppercase text-[10px] tracking-[0.2em]">Verify, display and export your institutional achievement archive.</p>
+                      <Button variant="gold" className="px-12 h-16 shadow-gold-glow" onClick={() => setStudentCert(user as any)}>
+                        <Award className="w-5 h-5" /> Generate Vault Certificate
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <StudentView student={user as any} examConfigs={examConfigs} />
+                )
+              ) : (
+                <>
+                  {activeTab === 'DASHBOARD' && <WelcomeDashboard students={branchStudents} branch={currentBranch} />}
+                  {activeTab === 'STUDENTS' && <ManagementView user={user} students={branchStudents} branch={currentBranch} examConfigs={examConfigs} />}
+                  {activeTab === 'ATTENDANCE' && <AttendanceView user={user} students={branchStudents} branch={currentBranch} />}
+                  {activeTab === 'CERTIFICATES' && <CertificatesStaffView students={branchStudents} branch={currentBranch} examConfigs={examConfigs} />}
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </main>
 
-      {/* Profile Edit Modal */}
+      <nav className="md:hidden fixed bottom-6 left-6 right-6 z-50 bg-surface-variant/80 backdrop-blur-2xl border border-white/10 p-2 flex justify-around items-center rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.8)]">
+        {menuItems.filter(item => !item.roles || item.roles.includes(user.role)).map(item => (
+          <button 
+            key={item.id}
+            onClick={() => {
+              if (item.action) item.action();
+              else setActiveTab(item.id as any);
+            }}
+            className={cn(
+              "flex flex-col items-center gap-1 p-3 rounded-2xl transition-all duration-300 relative",
+              activeTab === item.id ? "text-gold" : "text-text-muted"
+            )}
+          >
+            {activeTab === item.id && <motion.div layoutId="mobile-nav-bg" className="absolute inset-0 bg-gold/10 rounded-2xl" />}
+            <item.icon className="w-5 h-5 relative z-10" />
+            <span className="text-[7px] font-black uppercase tracking-widest relative z-10">{item.label.split(' ')[0]}</span>
+          </button>
+        ))}
+      </nav>
+
       <AnimatePresence>
-        {showProfileEdit && (
-          <ProfileEditModal onClose={() => setShowProfileEdit(false)} />
-        )}
-        {showExamConfig && (
-          <ExamConfigModal 
-            configs={examConfigs} 
-            onClose={() => setShowExamConfig(false)} 
-          />
-        )}
-        {showCertConfig && (
-          <CertificateConfigModal 
-            onClose={() => setShowCertConfig(false)} 
-          />
-        )}
-        {studentCert && (
-          <CertificateModal 
-            student={studentCert} 
-            examConfigs={examConfigs}
-            onClose={() => setStudentCert(null)} 
-          />
-        )}
+        {showProfileEdit && <ProfileEditModal onClose={() => setShowProfileEdit(false)} />}
+        {showExamConfig && <ExamConfigModal configs={examConfigs} onClose={() => setShowExamConfig(false)} />}
+        {showCertConfig && <CertificateConfigModal onClose={() => setShowCertConfig(false)} />}
+        {studentCert && <CertificateModal student={studentCert} examConfigs={examConfigs} onClose={() => setStudentCert(null)} />}
       </AnimatePresence>
     </div>
   );
 };
 
 const StudentView = React.memo(({ student, examConfigs }: { student: Student, examConfigs: Record<string, number> }) => {
+  const [activeSubTab, setActiveSubTab] = useState<'HOME' | 'ATTENDANCE' | 'MARKS' | 'PROFILE'>('HOME');
+  const [selectedWeekDate, setSelectedWeekDate] = useState('2026-10-17');
+  
+  // Marks tab states
   const [selectedExam, setSelectedExam] = useState('FA1');
   const [showCert, setShowCert] = useState(false);
 
@@ -1138,206 +890,407 @@ const StudentView = React.memo(({ student, examConfigs }: { student: Student, ex
   const totalPossible = subjects.length * maxMarksPerSubject;
   const percentage = totalPossible > 0 ? (totalMarks / totalPossible) * 100 : 0;
 
+  // Week days list matching the exact screenshot (Oct 16 to 22)
+  const weekDays = useMemo(() => {
+    return [
+      { dateStr: 'Oct 16', dayName: 'Oct', dayNum: '16', fullDate: '2026-10-16' },
+      { dateStr: 'Mo 17', dayName: 'Mo', dayNum: '17', fullDate: '2026-10-17' },
+      { dateStr: 'Tu 18', dayName: 'Tu', dayNum: '18', fullDate: '2026-10-18' },
+      { dateStr: 'We 19', dayName: 'We', dayNum: '19', fullDate: '2026-10-19' },
+      { dateStr: 'Th 20', dayName: 'Th', dayNum: '20', fullDate: '2026-10-20' },
+      { dateStr: 'Fr 21', dayName: 'Fr', dayNum: '21', fullDate: '2026-10-21' },
+      { dateStr: 'Sa 22', dayName: 'Sa', dayNum: '22', fullDate: '2026-10-22' },
+    ];
+  }, []);
+
+  // Static high-fidelity historical logs matching the screenshot
+  const historicalLogs = useMemo(() => {
+    return [
+      { dateStr: 'Oct 21', status: 'PRESENT', label: 'Present' },
+      { dateStr: 'Oct 19', status: 'ABSENT', label: 'Absent' },
+      { dateStr: 'Oct 18', status: 'PRESENT', label: 'Present' },
+      { dateStr: 'Oct 17', status: 'PRESENT', label: 'Present' },
+      { dateStr: 'Oct 16', status: 'LATE', label: 'Late' },
+      { dateStr: 'Oct 14', status: 'PRESENT', label: 'Present' },
+      { dateStr: 'Oct 13', status: 'PRESENT', label: 'Present' },
+      { dateStr: 'Oct 12', status: 'ABSENT', label: 'Absent' },
+    ];
+  }, []);
+
+  // Trend data
   const trendData = useMemo(() => {
-    return EXAMS.map(exam => {
+    const data = EXAMS.map(exam => {
       const marks = student.marks?.[exam] || {};
+      const subjectsForCalc = subjects.length > 0 ? subjects : (BRANCH_SUBJECTS[student.branch] || []);
       const total = Object.values(marks).reduce((a: any, b: any) => a + (typeof b === 'number' ? b : 0), 0);
-      const possible = subjects.length * (examConfigs[exam] || 100);
+      const possible = (subjectsForCalc.length || 1) * (examConfigs[exam] || 100);
+      const hasMarks = Object.keys(marks).length > 0;
       return {
         name: exam,
         percentage: possible > 0 ? parseFloat(((total / possible) * 100).toFixed(1)) : 0,
-        total: total
+        total: total,
+        hasMarks
       };
     });
-  }, [student.marks, subjects, examConfigs]);
+    const filtered = data.filter(d => d.hasMarks);
+    return filtered.length > 0 ? filtered : data;
+  }, [student.marks, subjects, examConfigs, student.branch]);
 
-  const subjectTrendData = useMemo(() => {
-    return subjects.map(sub => {
-      const data: any = { name: sub };
-      EXAMS.forEach(exam => {
-        data[exam] = student.marks?.[exam]?.[sub] || 0;
-      });
-      return data;
-    });
-  }, [student.marks, subjects]);
+  const hasTrendData = useMemo(() => {
+    return student.marks && Object.keys(student.marks).length > 0 && trendData.some(d => d.total > 0);
+  }, [student.marks, trendData]);
 
-  const hasTrendData = useMemo(() => trendData.some(d => d.total > 0), [trendData]);
+  const subTabs = [
+    { id: 'HOME', label: 'Home' },
+    { id: 'ATTENDANCE', label: 'Attendance' },
+    { id: 'MARKS', label: 'Marks' },
+    { id: 'PROFILE', label: 'Profile' },
+  ] as const;
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap gap-4 items-center justify-between">
-        <div className="flex gap-4">
-          <div className="relative">
-            <select 
-              value={selectedExam} 
-              onChange={(e) => setSelectedExam(e.target.value)}
-              className="bg-white/10 border border-white/20 rounded-xl pl-4 pr-10 py-2 text-sm font-bold focus:outline-none text-white cursor-pointer appearance-none hover:bg-white/15 transition-colors shadow-lg"
+      {/* Dynamic Tab Bar matching top-level image navigation */}
+      <div className="flex border-b border-white/5 overflow-x-auto gap-2 sm:gap-6 custom-scrollbar scrollbar-none">
+        {subTabs.map((tab) => {
+          const isActive = activeSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveSubTab(tab.id)}
+              className={cn(
+                "px-4 sm:px-6 py-4 text-[11px] font-black uppercase tracking-widest transition-all border-b-2 relative whitespace-nowrap",
+                isActive ? "text-emerald-400 border-emerald-500 font-extrabold" : "text-white/50 border-transparent hover:text-white"
+              )}
             >
-              {EXAMS.map(e => <option key={e} value={e} className="bg-[#111]">{e}</option>)}
-            </select>
-            <BookOpen className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500 pointer-events-none" />
-          </div>
-        </div>
+              {tab.label}
+              {isActive && (
+                <motion.div 
+                  layoutId="subtab-indicator" 
+                  className="absolute bottom-0 left-0 right-0 h-[2px] bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.7)]" 
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <GlassCard className="p-6">
-          <p className="text-white/40 text-xs uppercase font-bold mb-1">Class & Section</p>
-          <h3 className="text-2xl font-bold">{student.class} - {student.section}</h3>
-        </GlassCard>
-        <GlassCard className="p-6">
-          <p className="text-white/40 text-xs uppercase font-bold mb-1">{selectedExam} Percentage</p>
-          <h3 className="text-2xl font-bold text-amber-500">
-            {percentage.toFixed(1)}%
-          </h3>
-        </GlassCard>
-        <GlassCard className="p-6">
-          <p className="text-white/40 text-xs uppercase font-bold mb-1">Status</p>
-          <h3 className="text-2xl font-bold text-green-500">{percentage >= 35 ? 'Promoted' : 'Needs Improvement'}</h3>
-        </GlassCard>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <GlassCard className="p-6 h-[400px] flex flex-col">
-          <div className="flex items-center justify-between mb-6">
-             <div>
-               <h3 className="text-lg font-bold flex items-center gap-2">
-                 <TrendingUp className="w-5 h-5 text-blue-500" /> Overall Performance Trend
-               </h3>
-               <p className="text-[10px] text-zinc-500 uppercase tracking-widest font-black">Percentage across all examinations</p>
-             </div>
-          </div>
-          <div className="flex-1 min-h-0 w-full relative">
-            {!hasTrendData && (
-              <div className="absolute inset-0 flex items-center justify-center z-10 bg-black/20 rounded-xl">
-                <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest">No data available yet</p>
-              </div>
-            )}
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData}>
-                <defs>
-                  <linearGradient id="colorPerc" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
-                <XAxis 
-                  dataKey="name" 
-                  stroke="#ffffff40" 
-                  fontSize={10} 
-                  fontWeight="bold"
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis 
-                  stroke="#ffffff40" 
-                  fontSize={10} 
-                  fontWeight="bold"
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(val) => `${val}%`}
-                  domain={[0, 100]}
-                />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#1e1e22', border: '1px solid #ffffff20', borderRadius: '12px' }}
-                  itemStyle={{ color: '#fff', fontSize: '10px', fontWeight: 'bold' }}
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="percentage" 
-                  stroke="#3b82f6" 
-                  strokeWidth={3}
-                  fillOpacity={1} 
-                  fill="url(#colorPerc)" 
-                  animationDuration={2000}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </GlassCard>
-
-        <GlassCard className="p-6 h-[400px] flex flex-col">
-          <div className="flex items-center justify-between mb-6">
-             <div>
-               <h3 className="text-lg font-bold flex items-center gap-2">
-                 <BarChart3 className="w-5 h-5 text-amber-500" /> Subject-wise Analytics
-               </h3>
-               <p className="text-[10px] text-zinc-500 uppercase tracking-widest font-black">Marks distribution across exams</p>
-             </div>
-          </div>
-          <div className="flex-1 min-h-0 w-full overflow-x-auto custom-scrollbar">
-            <div className="min-w-[500px] h-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={subjectTrendData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
-                  <XAxis 
-                    dataKey="name" 
-                    stroke="#ffffff40" 
-                    fontSize={10} 
-                    fontWeight="bold"
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis 
-                    stroke="#ffffff40" 
-                    fontSize={10} 
-                    fontWeight="bold"
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: '#1e1e22', border: '1px solid #ffffff20', borderRadius: '12px' }}
-                    cursor={{ fill: '#ffffff05' }}
-                  />
-                  <Legend iconType="circle" />
-                  <Bar dataKey="FA1" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="SA1" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </GlassCard>
-      </div>
-
-      <GlassCard className="p-8">
-        <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xl font-bold flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-amber-500" /> {selectedExam} Performance
-          </h3>
-          <div className="flex items-center gap-4">
-            <div className="text-xs font-bold text-white/40 uppercase tracking-widest">
-              Max Marks: {maxMarksPerSubject}
-            </div>
-            <Button variant="gold" onClick={() => { setShowCert(true); confetti(); }}>
-              <Award className="w-4 h-4 mr-2" /> View AI Certificate
-            </Button>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          {subjects.map((subject) => {
-            const mark = examMarks[subject] || 0;
-            const subPercentage = (mark / maxMarksPerSubject) * 100;
-            return (
-              <div key={subject} className="flex items-center gap-6">
-                <div className="w-32 text-sm font-medium text-white/70">{subject}</div>
-                <div className="flex-1 h-2 bg-white/5 rounded-full overflow-hidden">
-                  <motion.div 
-                    initial={{ width: 0 }}
-                    animate={{ width: `${subPercentage}%` }}
-                    className="h-full bg-gradient-to-r from-blue-900 to-amber-500"
-                  />
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeSubTab}
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -15 }}
+          transition={{ duration: 0.3 }}
+        >
+          {activeSubTab === 'HOME' && (
+            <div className="space-y-10">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-gradient-to-r from-blue-950/20 to-gold-950/10 border border-white/5 p-8 rounded-[2rem] shadow-inner relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/5 via-transparent to-transparent pointer-events-none" />
+                <div>
+                  <p className="text-[10px] text-gold font-black uppercase tracking-[0.3em] mb-1 italic">// Registered Session Profile</p>
+                  <h2 className="text-3xl font-display font-black text-white uppercase italic tracking-tighter" title={student.name}>
+                    Welcome Back, {student.name.split(' ')[0]}
+                  </h2>
+                  <p className="text-xs text-text-secondary font-medium mt-1">Review your latest academic milestones, attendance history, and achievement vaults.</p>
                 </div>
-                <div className="w-20 text-right font-bold">{mark} / {maxMarksPerSubject}</div>
+                <Button variant="gold" className="px-8 h-14 rounded-2xl shadow-gold-glow shrink-0 mt-2 sm:mt-0" onClick={() => setShowCert(true)}>
+                  <Award className="w-5 h-5" /> Download Certificate
+                </Button>
               </div>
-            );
-          })}
-        </div>
-      </GlassCard>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <GlassCard className="p-6 md:p-8 border-white/5 hover:border-blue-500/30 group">
+                  <p className="text-white/40 text-[9px] uppercase font-black tracking-wider mb-4 group-hover:text-blue-400 transition-colors">Class Details</p>
+                  <div className="flex items-baseline gap-2">
+                    <h3 className="text-2xl sm:text-3xl font-display font-black text-white uppercase italic">{student.class}</h3>
+                    <span className="text-blue-500 font-display font-black text-xl italic tracking-tighter">S-{student.section}</span>
+                  </div>
+                </GlassCard>
+                
+                <GlassCard className="p-6 md:p-8 border-white/5 hover:border-gold/30 group">
+                  <p className="text-white/40 text-[9px] uppercase font-black tracking-wider mb-4 group-hover:text-gold transition-colors">Percentage</p>
+                  <div className="flex items-baseline gap-2">
+                    <h3 className="text-3xl sm:text-4xl font-display font-black text-gold italic drop-shadow-[0_10px_15px_rgba(255,184,0,0.3)]">
+                      {percentage.toFixed(1)}%
+                    </h3>
+                    <span className="text-gold/40 text-[10px] font-black uppercase">Overall</span>
+                  </div>
+                </GlassCard>
+
+                <GlassCard className="p-6 md:p-8 border-white/5 hover:border-emerald-500/30 group">
+                  <p className="text-white/40 text-[9px] uppercase font-black tracking-wider mb-4 group-hover:text-emerald-400 transition-colors">Pass/Fail Status</p>
+                  <div className="flex items-center gap-3">
+                    <div className={cn("w-3 h-3 rounded-full animate-pulse", percentage >= 35 ? "bg-emerald-500" : "bg-red-500")} />
+                    <h3 className={cn("text-xl sm:text-2xl font-display font-black uppercase italic", percentage >= 35 ? "text-emerald-500" : "text-red-500")}>
+                        {percentage >= 35 ? 'Passed' : 'Failed'}
+                    </h3>
+                  </div>
+                </GlassCard>
+              </div>
+
+              <div className="p-8 bg-gold/10 border border-gold/20 rounded-[2.5rem] flex items-center justify-center gap-4 shadow-inner max-w-xl mx-auto text-center group">
+                <Trophy className="w-8 h-8 text-gold animate-bounce" />
+                <div>
+                  <h4 className="text-sm font-display font-black text-white uppercase tracking-wider">Honorary Merit Standing</h4>
+                  <p className="text-[10px] text-zinc-400 uppercase tracking-widest mt-1">Current Evaluation Tier: <span className="text-gold font-black font-mono">{percentage >= 80 ? 'DISTINCTION (A+ GRADE)' : percentage >= 35 ? 'STANDARD RECORD (PASS)' : 'UNSATISFACTORY PROGRESS'}</span></p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeSubTab === 'ATTENDANCE' && (
+            <div className="max-w-2xl mx-auto">
+              <GlassCard className="p-6 md:p-10 border-white/10 shadow-2xl relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 via-transparent to-transparent pointer-events-none" />
+                
+                {/* Visual Attendance header matching the screenshot */}
+                <div className="flex items-center justify-between pb-6 border-b border-white/5 mb-6">
+                  <div>
+                    <h2 className="text-2xl font-display font-black text-white tracking-widest uppercase italic">
+                      ATTENDANCE
+                    </h2>
+                    <p className="text-[11px] text-zinc-400 font-bold tracking-wider uppercase mt-1">
+                      Fall Semester 2026 | {student.class} - S-{student.section}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 bg-black/60 rounded-xl p-2 border border-white/10 shrink-0">
+                    <div className="p-1.5 text-emerald-500 cursor-pointer hover:text-emerald-400 transition-colors">
+                      <Calendar className="w-5 h-5" />
+                    </div>
+                    <div className="w-px h-5 bg-white/10" />
+                    <div className="p-1.5 text-emerald-500 cursor-pointer hover:text-emerald-400 transition-colors">
+                      <BarChart3 className="w-5 h-5" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Week Day Indicator bar matching screenshot */}
+                <div className="grid grid-cols-7 gap-1.5 sm:gap-3 bg-black/40 p-3 rounded-2xl border border-white/5 mb-8">
+                  {weekDays.map((day) => {
+                    const isSelected = selectedWeekDate === day.fullDate;
+                    return (
+                      <button
+                        key={day.fullDate}
+                        onClick={() => setSelectedWeekDate(day.fullDate)}
+                        className={cn(
+                          "flex flex-col items-center justify-center py-4 rounded-xl transition-all border outline-none",
+                          isSelected 
+                            ? "bg-emerald-950/80 border-emerald-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.3)] scale-[1.04]" 
+                            : "bg-transparent border-transparent text-zinc-500 hover:text-white"
+                        )}
+                      >
+                        <span className="text-[9px] font-black uppercase tracking-wider block opacity-70">{day.dayName}</span>
+                        <span className={cn("text-sm font-black tracking-tight mt-1 ml-0.5", isSelected ? "text-emerald-400 font-bold" : "text-white/90")}>{day.dayNum}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Statistics Box Layout matching screenshot */}
+                <div className="grid grid-cols-4 gap-2 bg-black/40 p-5 rounded-2xl border border-white/5 mb-8 text-center shrink-0">
+                  <div className="space-y-1">
+                    <p className="text-[9px] uppercase font-black text-zinc-400 tracking-wider">Total</p>
+                    <p className="text-xl sm:text-2xl font-display font-black text-emerald-400">88%</p>
+                  </div>
+                  <div className="space-y-1 border-l border-white/5">
+                    <p className="text-[9px] uppercase font-black text-zinc-400 tracking-wider">Present</p>
+                    <p className="text-xl sm:text-2xl font-display font-black text-emerald-400">31</p>
+                  </div>
+                  <div className="space-y-1 border-l border-white/5">
+                    <p className="text-[9px] uppercase font-black text-zinc-400 tracking-wider">Absent</p>
+                    <p className="text-xl sm:text-2xl font-display font-black text-red-500">4</p>
+                  </div>
+                  <div className="space-y-1 border-l border-white/5">
+                    <p className="text-[9px] uppercase font-black text-zinc-400 tracking-wider">Late</p>
+                    <p className="text-xl sm:text-2xl font-display font-black text-amber-500 font-black">2</p>
+                  </div>
+                </div>
+
+                {/* Log results list block */}
+                <div className="space-y-3">
+                  <h3 className="text-xs font-black uppercase text-white/40 tracking-wider mb-4 flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-emerald-500 animate-pulse" /> Recent Attendance Record History
+                  </h3>
+                  
+                  <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+                    {historicalLogs.map((log) => {
+                      const isPresent = log.status === 'PRESENT';
+                      const isAbsent = log.status === 'ABSENT';
+                      const isLate = log.status === 'LATE';
+
+                      const textLabel = isPresent ? 'Present' : isAbsent ? 'Absent' : 'Late';
+                      const statusColor = isPresent 
+                        ? 'text-emerald-400' 
+                        : isAbsent 
+                          ? 'text-red-400' 
+                          : 'text-amber-400';
+
+                      return (
+                        <div 
+                          key={log.dateStr} 
+                          className="flex items-center justify-between p-4 bg-white/[0.02] border border-white/5 rounded-xl hover:bg-white/[0.04] transition-all"
+                        >
+                          <div className="flex items-center gap-8">
+                            <span className="text-[11px] font-mono font-bold text-zinc-400">{log.dateStr}</span>
+                            <span className="text-[11px] font-black uppercase text-white/80">{textLabel}</span>
+                          </div>
+                          
+                          <span className={cn("text-[11px] font-black uppercase font-display italic tracking-widest", statusColor)}>
+                            {textLabel}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </GlassCard>
+            </div>
+          )}
+
+          {activeSubTab === 'MARKS' && (
+            <div className="space-y-12">
+              <div className="flex justify-between items-center bg-black/40 border border-white/10 p-5 rounded-2xl max-w-md">
+                <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider shrink-0">Selected Examination</label>
+                <select 
+                  value={selectedExam} 
+                  onChange={(e) => setSelectedExam(e.target.value)}
+                  className="bg-black/60 border border-gold/20 rounded-xl px-4 py-2 text-[10px] font-black uppercase tracking-wider focus:outline-none text-gold cursor-pointer"
+                >
+                  {EXAMS.map(e => <option key={e} value={e} className="bg-surface">{e} Exam</option>)}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                <GlassCard className="p-6 md:p-10 lg:col-span-2 h-[500px] flex flex-col border-white/5">
+                  <div className="flex items-center justify-between mb-10">
+                     <div className="space-y-1">
+                       <h3 className="text-xl font-display font-black text-white uppercase italic tracking-tighter flex items-center gap-3">
+                         <Activity className="w-5 h-5 text-blue-500 animate-pulse" /> Performance Progress
+                       </h3>
+                       <p className="text-[9px] text-white/30 uppercase tracking-wider font-black italic">Your marks trend across all exams</p>
+                     </div>
+                  </div>
+                  <div className="w-full h-[340px] relative">
+                    {!hasTrendData && (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="text-center space-y-4">
+                                <div className="w-16 h-16 bg-white/5 rounded-full mx-auto flex items-center justify-center animate-pulse">
+                                    <Eye className="w-8 h-8 text-white/20" />
+                                </div>
+                                <p className="text-[10px] text-white/20 uppercase font-black tracking-[0.4em]">No performance record</p>
+                            </div>
+                        </div>
+                    )}
+                    <ResponsiveContainer width="99%" height="100%">
+                      <AreaChart data={trendData}>
+                        <defs>
+                          <linearGradient id="colorPerc" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#FFB800" stopOpacity={0.6}/>
+                            <stop offset="95%" stopColor="#FFB800" stopOpacity={0}/>
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                        <XAxis 
+                          dataKey="name" 
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 10, fontWeight: 900 }}
+                        />
+                        <YAxis 
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 10, fontWeight: 900 }}
+                          domain={[0, 100]}
+                        />
+                        <Tooltip 
+                          contentStyle={{ backgroundColor: '#050505', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '1rem', boxShadow: '0 10px 30px rgba(0,0,0,0.8)' }}
+                          itemStyle={{ color: '#FFB800', fontWeight: 900, fontSize: '12px' }}
+                          cursor={{ stroke: 'rgba(255,255,255,0.1)', strokeWidth: 2 }}
+                        />
+                        <Area type="monotone" dataKey="percentage" stroke="#FFB800" strokeWidth={3} fillOpacity={1} fill="url(#colorPerc)" animationDuration={1500} />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </GlassCard>
+
+                <GlassCard className="p-8 border-white/5 flex flex-col justify-between overflow-y-auto custom-scrollbar">
+                    <div className="space-y-6">
+                        <div className="pb-4 border-b border-white/5">
+                            <p className="text-[9px] text-gold font-black uppercase tracking-[0.4em] mb-1 italic">Exam Performance</p>
+                            <h4 className="text-xl font-display font-black text-white uppercase italic tracking-tighter w-full truncate" title="Subject Marks">Subject Marks</h4>
+                        </div>
+                        
+                        <div className="space-y-4">
+                            {subjects.map((sub, i) => {
+                                const mark = examMarks[sub] || 0;
+                                const perc = (mark / maxMarksPerSubject) * 100;
+                                return (
+                                    <motion.div 
+                                        initial={{ x: -20, opacity: 0 }}
+                                        animate={{ x: 0, opacity: 1 }}
+                                        transition={{ delay: i * 0.05 }}
+                                        key={sub} 
+                                        className="group flex flex-col gap-2 p-5 bg-white/[0.02] hover:bg-white/[0.05] border border-white/5 rounded-3xl transition-all"
+                                    >
+                                        <div className="flex items-center justify-between min-w-0 w-full gap-4">
+                                            <span className="text-[10px] font-black uppercase tracking-widest text-white/60 group-hover:text-white transition-colors truncate block flex-1" title={sub}>{sub}</span>
+                                            <span className={cn("text-xs font-mono font-bold shrink-0", perc < 35 ? "text-red-500" : "text-gold")}>{mark}/{maxMarksPerSubject}</span>
+                                        </div>
+                                        <div className="h-1.5 w-full bg-black/40 rounded-full overflow-hidden shadow-inner font-black">
+                                            <motion.div 
+                                                initial={{ width: 0 }}
+                                                animate={{ width: `${perc}%` }}
+                                                className={cn("h-full rounded-full transition-all duration-1000", perc < 35 ? "bg-red-500" : "bg-gradient-to-r from-gold to-transparent")} 
+                                            />
+                                        </div>
+                                    </motion.div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="mt-8 p-6 bg-gold/10 border border-gold/20 rounded-[2.5rem] flex items-center justify-center gap-3">
+                        <Award className="w-6 h-6 text-gold animate-bounce" />
+                        <span className="text-[10px] text-gold font-black uppercase tracking-[0.2em]">Rank: {percentage >= 80 ? 'Distinction' : 'Average'}</span>
+                    </div>
+                </GlassCard>
+              </div>
+            </div>
+          )}
+
+          {activeSubTab === 'PROFILE' && (
+            <div className="max-w-2xl mx-auto space-y-8">
+              <GlassCard className="p-8 border-white/5 text-center relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-gold/10 blur-3xl pointer-events-none rounded-full" />
+                <div className="w-24 h-24 bg-gradient-to-br from-blue-500/10 to-gold/10 border border-white/10 rounded-[2rem] mx-auto flex items-center justify-center mb-6 font-black">
+                  <UserCircle className="w-12 h-12 text-gold" />
+                </div>
+                <h3 className="text-2xl font-display font-black text-white uppercase italic truncate max-w-full" title={student.name}>{student.name}</h3>
+                <p className="text-[10px] text-zinc-500 uppercase tracking-widest font-black mt-1">Roll ID: {student.id.slice(-8).toUpperCase()} | USERNAME: {student.username}</p>
+                <div className="w-32 h-1 bg-gold/20 mx-auto mt-4 rounded-full font-black" />
+
+                <div className="grid grid-cols-2 gap-4 mt-10 text-left">
+                  <div className="p-5 bg-white/[0.02] border border-white/5 rounded-2xl font-black">
+                    <span className="block text-[9px] uppercase font-black text-zinc-500 tracking-wider">Branch Enrolled</span>
+                    <span className="text-white text-xs font-black uppercase inline-block mt-1">{student.branch} Branch</span>
+                  </div>
+                  <div className="p-5 bg-white/[0.02] border border-white/5 rounded-2xl">
+                    <span className="block text-[9px] uppercase font-black text-zinc-500 tracking-wider">Class Grade Sec</span>
+                    <span className="text-white text-xs font-black uppercase inline-block mt-1">Grade {student.class} (S-{student.section})</span>
+                  </div>
+                  <div className="p-5 bg-white/[0.02] border border-white/5 rounded-2xl col-span-2">
+                    <span className="block text-[9px] uppercase font-black text-zinc-500 tracking-wider font-display">Unique Registration UID Key</span>
+                    <code className="text-gold text-[10px] font-mono font-bold select-all inline-block mt-2">{student.id}</code>
+                  </div>
+                </div>
+              </GlassCard>
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
 
       <AnimatePresence>
-        {showCert && <CertificateModal student={student} examId={selectedExam} examConfigs={examConfigs} onClose={() => setShowCert(false)} />}
+        {showCert && <CertificateModal student={student} examConfigs={examConfigs} onClose={() => setShowCert(false)} />}
       </AnimatePresence>
     </div>
   );
@@ -1353,6 +1306,7 @@ const ManagementView = React.memo(({ user, students, branch, examConfigs }: { us
   const [selectedExam, setSelectedExam] = useState('FA1');
   const [searchTerm, setSearchTerm] = useState('');
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [editingCredentials, setEditingCredentials] = useState<Student | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<string | null>(null);
 
@@ -1390,126 +1344,158 @@ const ManagementView = React.memo(({ user, students, branch, examConfigs }: { us
   }, [studentToDelete, refreshData]);
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap gap-4 items-center justify-between">
+    <div className="space-y-12">
+      <div className="flex flex-wrap gap-6 items-center justify-between">
         <div className="flex flex-wrap gap-4 items-center">
           <div className="relative group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 group-focus-within:text-amber-500 transition-colors" />
+            <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-gold/60 group-focus-within:text-gold transition-colors" />
             <input 
-              type="text"
-              placeholder="Search by name or username..."
+              type="text" 
+              placeholder="Search students..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="bg-[#1e1e22] border border-white/20 rounded-xl pl-10 pr-4 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/50 text-white w-64 hover:bg-zinc-800 transition-all shadow-lg"
+              className="bg-black/60 border border-white/20 rounded-2xl pl-14 pr-6 py-4 text-[12px] font-black uppercase tracking-[0.2em] focus:outline-none focus:border-gold/50 text-white w-80 transition-all shadow-inner"
             />
           </div>
-          <div className="h-8 w-px bg-white/10 hidden md:block mx-2" />
-          <div className="relative">
+        <div className="flex bg-black/60 rounded-[1.5rem] p-1.5 border border-white/20 shadow-inner">
             <select 
               value={selectedClass} 
               onChange={(e) => setSelectedClass(e.target.value)}
-              className="bg-[#1e1e22] border border-white/20 rounded-xl pl-4 pr-10 py-2 text-sm font-bold focus:outline-none text-white cursor-pointer appearance-none hover:bg-zinc-800 transition-colors shadow-lg"
+              className="bg-transparent px-5 py-3 text-[11px] font-black uppercase tracking-[0.2em] focus:outline-none text-gold cursor-pointer hover:bg-gold/5 rounded-xl transition-all"
             >
-              {grades.map(c => <option key={c} value={c} className="bg-[#1e1e22]">{c}</option>)}
+              {grades.map(c => <option key={c} value={c} className="bg-surface">{c} GRADE</option>)}
             </select>
-            <Filter className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500 pointer-events-none" />
-          </div>
-          <div className="relative">
+            <div className="w-px h-8 bg-white/10 self-center mx-2" />
             <select 
               value={selectedSection} 
               onChange={(e) => setSelectedSection(e.target.value)}
-              className="bg-[#1e1e22] border border-white/20 rounded-xl pl-4 pr-10 py-2 text-sm font-bold focus:outline-none text-white cursor-pointer appearance-none hover:bg-zinc-800 transition-colors shadow-lg"
+              className="bg-transparent px-5 py-3 text-[11px] font-black uppercase tracking-[0.2em] focus:outline-none text-gold cursor-pointer hover:bg-gold/5 rounded-xl transition-all"
             >
-              {SECTIONS.map(s => <option key={s} value={s} className="bg-[#1e1e22]">{s}</option>)}
+              {SECTIONS.map(s => <option key={s} value={s} className="bg-surface">SEC-{s}</option>)}
             </select>
-            <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500 pointer-events-none rotate-90" />
           </div>
-          <div className="relative">
+          <div className="relative bg-black/60 rounded-[1.5rem] border border-white/20 px-5 flex items-center group">
+            <Zap className="w-4 h-4 text-gold/60 mr-3 group-hover:text-gold animate-pulse" />
             <select 
               value={selectedExam} 
               onChange={(e) => setSelectedExam(e.target.value)}
-              className="bg-[#1e1e22] border border-white/20 rounded-xl pl-4 pr-10 py-2 text-sm font-bold focus:outline-none text-white cursor-pointer appearance-none hover:bg-zinc-800 transition-colors shadow-lg"
+              className="bg-transparent py-4 text-[11px] font-black uppercase tracking-[0.2em] focus:outline-none text-gold cursor-pointer pr-4"
             >
-              {EXAMS.map(e => <option key={e} value={e} className="bg-[#1e1e22]">{e}</option>)}
+              {EXAMS.map(e => <option key={e} value={e} className="bg-surface">{e} EXAM</option>)}
             </select>
-            <BookOpen className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500 pointer-events-none" />
           </div>
         </div>
         {(user.role === 'HEAD' || user.role === 'TEACHER') && (
-          <Button variant="gold" onClick={() => setShowAddModal(true)} className="h-11">
-            <Plus className="w-4 h-4 mr-2" /> Add New Student
+          <Button variant="gold" onClick={() => setShowAddModal(true)} className="h-16 px-10 shadow-gold-glow-lg rounded-2xl">
+            <Plus className="w-5 h-5 mr-2" /> Add Student
           </Button>
         )}
       </div>
 
-      <GlassCard>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
+      <GlassCard className="p-0 border-white/10 shadow-2xl overflow-hidden" hover={false}>
+        <div className="overflow-x-auto custom-scrollbar">
+          <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
-              <tr className="border-b border-white/10">
-                <th className="px-6 py-4 text-xs font-black text-zinc-400 uppercase tracking-widest">Student Name</th>
-                <th className="px-6 py-4 text-xs font-black text-zinc-400 uppercase tracking-widest">Credentials</th>
-                <th className="px-6 py-4 text-xs font-black text-zinc-400 uppercase tracking-widest">{selectedExam} Performance</th>
-                <th className="px-6 py-4 text-xs font-black text-zinc-400 uppercase tracking-widest text-right">Actions</th>
+              <tr className="bg-white/[0.05] border-b border-white/10">
+                <th className="p-8 text-[11px] font-black uppercase tracking-[0.2em] text-white/70">Student Name</th>
+                <th className="p-8 text-[11px] font-black uppercase tracking-[0.2em] text-white/70">Credentials</th>
+                <th className="p-8 text-[11px] font-black uppercase tracking-[0.2em] text-white/70">{selectedExam} Percentage</th>
+                <th className="p-8 text-[11px] font-black uppercase tracking-[0.2em] text-white/70 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/10">
-              {filteredStudents.map((s) => {
-                const examMarks = s.marks?.[selectedExam] || {};
-                const subjects = BRANCH_SUBJECTS[s.branch] || [];
-                const totalMarks: number = (Object.values(examMarks) as number[]).reduce((a: number, b: number) => a + b, 0);
-                const totalPossible: number = subjects.length * maxMarks;
-                const percentage: number = totalPossible > 0 ? (totalMarks / totalPossible) * 100 : 0;
-                
-                return (
-                  <tr key={s.id} className="hover:bg-white/5 transition-colors group">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-blue-900 flex items-center justify-center text-white font-black text-xs border border-white/10">
-                          {s.name.charAt(0)}
+            <tbody className="divide-y divide-white/5">
+              {filteredStudents.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="p-20 text-center">
+                    <div className="flex flex-col items-center gap-4 opacity-20">
+                      <Database className="w-16 h-16 mb-4" />
+                      <p className="text-[12px] font-black uppercase tracking-[1em]">No Students Found</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                filteredStudents.map((s, i) => {
+                  const examMarks = s.marks?.[selectedExam] || {};
+                  const subjects = BRANCH_SUBJECTS[s.branch] || [];
+                  const totalMarks: number = (Object.values(examMarks) as number[]).reduce((a: number, b: number) => a + b, 0);
+                  const totalPossible: number = subjects.length * maxMarks;
+                  const percentage: number = totalPossible > 0 ? (totalMarks / totalPossible) * 100 : 0;
+                  
+                  return (
+                    <motion.tr 
+                      initial={{ opacity: 0, x: -20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: i * 0.05 }}
+                      key={s.id} 
+                      className="border-b border-white/5 hover:bg-white/[0.02] transition-colors group"
+                    >
+                      <td className="p-8">
+                        <div className="flex items-center gap-5">
+                          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500/10 to-gold/10 border border-white/10 flex items-center justify-center font-display font-black text-white group-hover:border-gold/40 transition-colors shadow-inner">
+                            {s.name[0]}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-display font-black text-white uppercase tracking-tight group-hover:text-gold transition-colors truncate max-w-[150px] sm:max-w-[240px] block" title={s.name}>{s.name}</p>
+                            <p className="text-[10px] text-white/60 font-black uppercase tracking-widest">{s.id.slice(-8)} // UID</p>
+                          </div>
                         </div>
-                        <span className="font-bold text-white">{s.name}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[9px] text-zinc-500 font-black uppercase w-4">ID</span>
-                          <span className="text-xs font-mono text-white bg-zinc-800 px-2 py-1 rounded border border-white/5">{s.username}</span>
+                      </td>
+                      <td className="p-8">
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-3">
+                            <span className="text-[9px] text-white/20 font-black uppercase w-8">ID</span>
+                            <code className="text-white text-[10px] font-mono font-bold bg-black/40 px-3 py-1.5 rounded-lg border border-white/10 shadow-inner">{s.username}</code>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="text-[9px] text-gold/30 font-black uppercase w-8">Pass</span>
+                            <code className="text-gold text-[10px] font-mono font-bold bg-gold/10 px-3 py-1.5 rounded-lg border border-gold/20">{s.passwordPlain}</code>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[9px] text-amber-500/60 font-black uppercase w-4">PW</span>
-                          <span className="text-xs font-mono text-amber-400 bg-amber-500/10 px-2 py-1 rounded border border-amber-500/20">{s.passwordPlain}</span>
+                      </td>
+                      <td className="p-8">
+                        <div className="flex items-center gap-4">
+                          <div className="flex-1 max-w-[120px] h-1.5 bg-black/40 rounded-full overflow-hidden border border-white/5 relative">
+                            <motion.div 
+                              initial={{ width: 0 }}
+                              animate={{ width: `${percentage}%` }}
+                              className={cn("h-full rounded-full transition-all duration-1000", percentage < 35 ? "bg-red-500" : "bg-gradient-to-r from-gold to-transparent")} 
+                            />
+                          </div>
+                          <span className={cn("text-[11px] font-black font-mono", percentage < 35 ? "text-red-400" : "text-white")}>
+                            {percentage.toFixed(0)}%
+                          </span>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="flex-1 h-2 w-24 bg-white/5 rounded-full overflow-hidden border border-white/5">
-                          <div className="h-full bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]" style={{ width: `${percentage}%` }} />
-                        </div>
-                        <span className="text-xs font-black text-white">{percentage.toFixed(0)}%</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end gap-2">
-                        <button onClick={() => setEditingStudent(s)} className="p-2 hover:bg-amber-500/20 text-amber-500 rounded-lg transition-colors">
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        {(user.role === 'HEAD' || user.role === 'TEACHER') && (
-                          <button onClick={() => setStudentToDelete(s.id)} className="p-2 hover:bg-red-500/20 text-red-500 rounded-lg transition-colors">
+                      </td>
+                      <td className="p-8 text-right">
+                        <div className="flex items-center justify-end gap-3 translate-x-2 opacity-0 group-hover:opacity-100 group-hover:translate-x-0 transition-all">
+                          <button 
+                            onClick={() => setEditingStudent(s)}
+                            className="p-3.5 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded-xl hover:bg-blue-500 hover:text-white transition-all shadow-lg"
+                            title="Update Marks"
+                          >
+                            <Activity className="w-4 h-4" />
+                          </button>
+                          {user.role === 'HEAD' && (
+                              <button 
+                                onClick={() => setEditingCredentials(s)}
+                                className="p-3.5 bg-gold/10 text-gold border border-gold/20 rounded-xl hover:bg-gold hover:text-white transition-all shadow-lg"
+                                title="Edit Login"
+                              >
+                                <Lock className="w-4 h-4" />
+                              </button>
+                          )}
+                          <button 
+                            onClick={() => setStudentToDelete(s.id)}
+                            className="p-3.5 bg-red-500/10 text-red-500 border border-red-500/20 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-lg"
+                            title="Delete"
+                          >
                             <Trash2 className="w-4 h-4" />
                           </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-              {filteredStudents.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-6 py-12 text-center text-zinc-500 italic font-medium">No students found for this filter criteria</td>
-                </tr>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -1517,6 +1503,12 @@ const ManagementView = React.memo(({ user, students, branch, examConfigs }: { us
       </GlassCard>
 
       <AnimatePresence>
+        {showAddModal && (
+          <AddStudentModal 
+            initialBranch={branch}
+            onClose={() => setShowAddModal(false)} 
+          />
+        )}
         {editingStudent && (
           <MarksEditModal 
             student={editingStudent} 
@@ -1524,22 +1516,25 @@ const ManagementView = React.memo(({ user, students, branch, examConfigs }: { us
             onClose={() => setEditingStudent(null)} 
           />
         )}
-        {showAddModal && (
-          <AddStudentModal 
-            initialBranch={branch}
-            onClose={() => setShowAddModal(false)} 
+        {editingCredentials && (
+          <StudentCredentialsModal 
+            student={editingCredentials} 
+            onClose={() => setEditingCredentials(null)} 
           />
         )}
         {studentToDelete && (
-          <Modal title="Confirm Deletion" onClose={() => setStudentToDelete(null)}>
-            <div className="text-center space-y-6">
-              <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mx-auto">
-                <AlertCircle className="w-8 h-8 text-red-500" />
+          <Modal title="Delete Student?" onClose={() => setStudentToDelete(null)}>
+            <div className="text-center space-y-8 p-6">
+              <div className="w-24 h-24 bg-red-500/10 rounded-3xl flex items-center justify-center mx-auto border border-red-500/20 shadow-[0_0_30px_rgba(239,68,68,0.2)] animate-pulse">
+                <AlertCircle className="w-12 h-12 text-red-500" />
               </div>
-              <p className="text-white/70">Are you sure you want to delete this student? This action cannot be undone.</p>
+              <div className="space-y-4">
+                <h4 className="text-lg font-display font-black text-white uppercase italic tracking-tighter">Confirm Delete</h4>
+                <p className="text-text-secondary text-[10px] font-black uppercase tracking-[0.2em] leading-relaxed max-w-xs mx-auto">This student will be removed from the system. This cannot be undone.</p>
+              </div>
               <div className="flex gap-4">
-                <Button variant="outline" className="flex-1" onClick={() => setStudentToDelete(null)}>Cancel</Button>
-                <Button variant="danger" className="flex-1" onClick={handleDelete}>Delete Student</Button>
+                <Button variant="outline" className="flex-1 h-14 rounded-2xl" onClick={() => setStudentToDelete(null)}>Cancel</Button>
+                <Button variant="danger" className="flex-1 h-14 rounded-2xl shadow-red-glow" onClick={handleDelete}>Delete Student</Button>
               </div>
             </div>
           </Modal>
@@ -1569,55 +1564,83 @@ const CertificatesStaffView = React.memo(({ students, branch, examConfigs }: { s
   );
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap gap-4">
-        <div className="relative">
+    <div className="space-y-12">
+      <div className="flex flex-wrap gap-6">
+        <div className="flex bg-black/60 rounded-[1.5rem] p-1.5 border border-white/10 shadow-lg">
           <select 
             value={selectedClass} 
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="bg-white/10 border border-white/20 rounded-xl pl-4 pr-10 py-2 text-sm font-bold focus:outline-none text-white cursor-pointer appearance-none hover:bg-white/15 transition-colors shadow-lg"
+            className="bg-transparent px-6 py-3 text-[9px] font-black uppercase tracking-[0.2em] focus:outline-none text-gold cursor-pointer hover:bg-gold/5 rounded-xl transition-all"
           >
-            {grades.map(c => <option key={c} value={c} className="bg-[#111]">{c}</option>)}
+            {grades.map(c => <option key={c} value={c} className="bg-surface">{c} GRADE</option>)}
           </select>
-          <Filter className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500 pointer-events-none" />
-        </div>
-        <div className="relative">
+          <div className="w-px h-8 bg-white/5 self-center mx-2" />
           <select 
             value={selectedSection} 
             onChange={(e) => setSelectedSection(e.target.value)}
-            className="bg-white/10 border border-white/20 rounded-xl pl-4 pr-10 py-2 text-sm font-bold focus:outline-none text-white cursor-pointer appearance-none hover:bg-white/15 transition-colors shadow-lg"
+            className="bg-transparent px-6 py-3 text-[9px] font-black uppercase tracking-[0.2em] focus:outline-none text-gold cursor-pointer hover:bg-gold/5 rounded-xl transition-all"
           >
-            {SECTIONS.map(s => <option key={s} value={s} className="bg-[#111]">{s}</option>)}
+            {SECTIONS.map(s => <option key={s} value={s} className="bg-surface">SEC-{s}</option>)}
           </select>
-          <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500 pointer-events-none rotate-90" />
         </div>
-        <div className="relative">
+        
+        <div className="relative bg-black/60 rounded-[1.5rem] border border-white/10 px-6 flex items-center group shadow-lg">
+          <BookOpen className="w-4 h-4 text-gold/40 mr-3 group-hover:text-gold transition-colors" />
           <select 
             value={selectedExam} 
             onChange={(e) => setSelectedExam(e.target.value)}
-            className="bg-white/10 border border-white/20 rounded-xl pl-4 pr-10 py-2 text-sm font-bold focus:outline-none text-white cursor-pointer appearance-none hover:bg-white/15 transition-colors shadow-lg"
+            className="bg-transparent py-4 text-[11px] font-black uppercase tracking-[0.2em] focus:outline-none text-gold cursor-pointer pr-4"
           >
-            {EXAMS.map(e => <option key={e} value={e} className="bg-[#111]">{e}</option>)}
+            {EXAMS.map(e => <option key={e} value={e} className="bg-surface">{e} EXAM</option>)}
           </select>
-          <BookOpen className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500 pointer-events-none" />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredStudents.map(s => (
-          <GlassCard key={s.id} className="p-6 flex flex-col items-center text-center group">
-            <div className="w-16 h-16 rounded-full bg-amber-500/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <Award className="w-8 h-8 text-amber-500" />
-            </div>
-            <h3 className="font-bold mb-1">{s.name}</h3>
-            <p className="text-xs text-white/40 mb-6">{s.class} - {s.section}</p>
-            <Button variant="outline" className="w-full" onClick={() => { setViewingCert(s); confetti(); }}>
-              View {selectedExam} Certificate
-            </Button>
-          </GlassCard>
-        ))}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <AnimatePresence mode="popLayout">
+            {filteredStudents.map((s, i) => (
+                <motion.div
+                    layout
+                    initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                    transition={{ delay: i * 0.05 }}
+                    key={s.id}
+                >
+                    <GlassCard className="p-8 h-full flex flex-col items-center text-center group border-white/5 hover:border-gold/30 hover:bg-white/[0.03]">
+                        <div className="relative mb-8">
+                            <div className="absolute inset-0 bg-gold/20 blur-2xl rounded-full scale-0 group-hover:scale-100 transition-transform duration-500" />
+                            <div className="w-24 h-24 rounded-[2rem] bg-gradient-to-br from-blue-500/10 to-gold/10 border border-white/10 flex items-center justify-center group-hover:border-gold/40 transition-all shadow-inner relative z-10">
+                                <Award className="w-10 h-10 text-gold group-hover:scale-110 transition-transform" />
+                            </div>
+                        </div>
+                        
+                        <div className="space-y-1 mb-8 w-full min-w-0">
+                            <h3 className="font-display font-black text-xl text-white uppercase italic tracking-tighter group-hover:text-gold transition-colors truncate block w-full" title={s.name}>{s.name}</h3>
+                            <p className="text-[10px] text-white/60 font-black uppercase tracking-[0.2em]">{s.id.slice(-8)} // ID</p>
+                        </div>
+
+                        <div className="mt-auto w-full pt-6 border-t border-white/5">
+                            <Button 
+                                variant="gold" 
+                                className="w-full h-14 rounded-2xl shadow-gold-glow-none group-hover:shadow-gold-glow transition-all" 
+                                onClick={() => { setViewingCert(s); confetti(); }}
+                            >
+                                <Eye className="w-4 h-4 mr-2" /> View Certificate
+                            </Button>
+                        </div>
+                    </GlassCard>
+                </motion.div>
+            ))}
+        </AnimatePresence>
+        
         {filteredStudents.length === 0 && (
-          <div className="col-span-full py-12 text-center text-white/20 italic">No students found in this section</div>
+          <div className="col-span-full py-24 text-center">
+            <div className="flex flex-col items-center gap-6 opacity-20">
+                <Box className="w-20 h-20" />
+                <p className="text-[12px] font-black uppercase tracking-[0.8em]">No Records Found</p>
+            </div>
+          </div>
         )}
       </div>
 
@@ -1631,27 +1654,30 @@ const CertificatesStaffView = React.memo(({ students, branch, examConfigs }: { s
 // --- Modals ---
 
 const Modal = ({ children, onClose, title }: { children: React.ReactNode; onClose: () => void; title: string }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6">
     <motion.div 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       onClick={onClose}
-      className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+      className="absolute inset-0 bg-black/80 backdrop-blur-md"
     />
     <motion.div 
-      initial={{ opacity: 0, scale: 0.9, y: 20 }}
+      initial={{ opacity: 0, scale: 0.95, y: 40 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.9, y: 20 }}
-      className="w-full max-w-lg bg-[#1e1e22] border border-white/20 rounded-[32px] shadow-2xl overflow-hidden relative z-10"
+      exit={{ opacity: 0, scale: 0.95, y: 40 }}
+      className="w-full max-w-lg bg-surface border border-white/10 rounded-[3rem] shadow-[0_40px_100px_rgba(0,0,0,0.8)] relative z-10 inner-glow"
     >
-      <div className="p-6 border-b border-white/10 flex items-center justify-between">
-        <h3 className="text-xl font-black text-white uppercase tracking-tight">{title}</h3>
-        <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-          <X className="w-5 h-5 text-zinc-400" />
+      <div className="p-8 border-b border-white/5 flex items-center justify-between bg-white/[0.02]">
+        <div>
+            <h3 className="text-xl font-display font-black text-white uppercase tracking-tight">{title}</h3>
+            <p className="text-[10px] text-white/50 font-black uppercase tracking-[0.2em] mt-1">S.V.S.N Management System</p>
+        </div>
+        <button onClick={onClose} className="w-12 h-12 flex items-center justify-center bg-white/5 hover:bg-white/10 rounded-2xl transition-all border border-white/10 text-white/60 hover:text-white">
+          <X className="w-5 h-5" />
         </button>
       </div>
-      <div className="p-8">
+      <div className="p-8 max-h-[75vh] overflow-y-auto custom-scrollbar">
         {children}
       </div>
     </motion.div>
@@ -2161,17 +2187,17 @@ const MarksEditModal = ({ student, examConfigs, onClose }: { student: Student, e
         </div>
 
         <div className="space-y-4">
-          <label className="text-xs font-bold text-white/40 uppercase">Subject Marks (Max {maxMarks})</label>
+          <label className="text-xs font-black text-white/50 uppercase tracking-widest">Subject Marks (Max {maxMarks})</label>
           {subjects.map((subject) => (
-            <div key={subject} className="flex items-center gap-4 p-3 bg-white/5 rounded-xl border border-white/5">
-              <div className="flex-1 text-sm font-medium text-white/70">{subject}</div>
+            <div key={subject} className="flex items-center gap-4 p-4 bg-black/40 rounded-2xl border border-white/10 min-w-0">
+              <div className="flex-1 text-[13px] font-black text-white/90 uppercase tracking-tight truncate" title={subject}>{subject}</div>
               <input 
                 type="number" 
                 value={marks[subject] || 0}
                 min="0"
                 max={maxMarks}
                 onChange={(e) => setMarks({ ...marks, [subject]: Math.min(maxMarks, Math.max(0, parseInt(e.target.value) || 0)) })}
-                className="w-20 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-center font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+                className="w-24 bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-center text-lg font-black text-gold focus:outline-none focus:ring-4 focus:ring-gold/20 transition-all font-mono"
               />
             </div>
           ))}
@@ -2180,6 +2206,94 @@ const MarksEditModal = ({ student, examConfigs, onClose }: { student: Student, e
       <Button onClick={handleSave} className="w-full py-4" disabled={loading}>
         {loading ? "Saving..." : "Update Academic Record"}
       </Button>
+    </Modal>
+  );
+};
+
+const StudentCredentialsModal = ({ student, onClose }: { student: Student, onClose: () => void }) => {
+  const { refreshData } = useAuth();
+  const [username, setUsername] = useState(student.username);
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!username.trim()) {
+      setError('Username cannot be empty');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetchApi('/api/head/update-student', {
+        method: 'POST',
+        body: JSON.stringify({ 
+          studentId: student.id, 
+          newUsername: username, 
+          newPassword: password 
+        })
+      });
+      if (res.ok) {
+        refreshData();
+        onClose();
+      } else {
+        const data = await res.json();
+        setError(data.message || 'Update failed');
+      }
+    } catch (err) {
+      setError('Connection error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Modal title={`Edit Student: ${student.name}`} onClose={onClose}>
+      <form onSubmit={handleUpdate} className="space-y-8">
+        <div className="space-y-6">
+            <Input 
+              label="Student ID (Username)" 
+              placeholder="Enter new ID..." 
+              value={username} 
+              onChange={(e: any) => setUsername(e.target.value)} 
+              required 
+            />
+            <Input 
+              label="New Password" 
+              type="password" 
+              placeholder="Enter new password..." 
+              value={password} 
+              onChange={(e: any) => setPassword(e.target.value)} 
+            />
+        </div>
+        
+        <GlassCard className="bg-blue-500/5 border-blue-500/20 p-6 rounded-3xl">
+          <p className="text-[10px] text-blue-400 font-black uppercase tracking-[0.3em] mb-3 flex items-center gap-3">
+            <ShieldCheck className="w-4 h-4 animate-pulse" /> Security Notice
+          </p>
+          <p className="text-[11px] text-white/40 leading-relaxed font-medium italic">
+            Changes to student IDs will update across the entire school system immediately.
+          </p>
+        </GlassCard>
+
+        {error && (
+          <motion.div 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-red-500/10 border border-red-500/20 p-4 rounded-2xl flex items-center text-red-500 text-xs font-black uppercase tracking-widest"
+          >
+            <AlertCircle className="w-5 h-5 mr-3 shrink-0" /> {error}
+          </motion.div>
+        )}
+        
+        <div className="flex gap-4">
+          <Button variant="outline" type="button" className="flex-1 h-14 rounded-2xl" onClick={onClose}>Cancel</Button>
+          <Button variant="gold" type="submit" className="flex-2 h-14 rounded-2xl shadow-gold-glow" disabled={loading}>
+            {loading ? "Saving..." : "Update Student"}
+          </Button>
+        </div>
+      </form>
     </Modal>
   );
 };
@@ -2211,16 +2325,16 @@ const ExamConfigModal = ({ configs, onClose }: { configs: Record<string, number>
   return (
     <Modal title="Exam Configuration" onClose={onClose}>
       <div className="space-y-6 mb-8">
-        <p className="text-sm text-white/40">Set the maximum marks for each examination type. This will be visible to students.</p>
-        <div className="grid grid-cols-2 gap-4">
+        <p className="text-sm text-white/60 font-medium">Set the maximum marks for each examination type. This will be visible across all institutional neural links.</p>
+        <div className="grid grid-cols-2 gap-6">
           {EXAMS.map(exam => (
-            <div key={exam} className="space-y-2">
-              <label className="text-xs font-bold text-white/40 uppercase">{exam} Max Marks</label>
+            <div key={exam} className="space-y-3">
+              <label className="text-[10px] font-black text-gold/60 uppercase tracking-[0.2em]">{exam} Max Cap</label>
               <input 
                 type="number" 
                 value={localConfigs[exam] || 100}
                 onChange={(e) => setLocalConfigs({ ...localConfigs, [exam]: parseInt(e.target.value) || 0 })}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+                className="w-full bg-black/40 border border-white/20 rounded-2xl px-6 py-4 text-white text-xl font-mono font-black focus:outline-none focus:ring-4 focus:ring-gold/10 transition-all shadow-inner"
               />
             </div>
           ))}
@@ -2323,18 +2437,18 @@ const CertificateModal = ({ student, examId = 'FA1', examConfigs, onClose }: { s
                 <School className="w-12 h-12 text-white" />
               </div>
               <div>
-                <h1 className="text-2xl md:text-4xl font-black tracking-tighter text-blue-900">S.V.S.N SIDDHARTHA INSTITUTIONS</h1>
-                <p className="text-amber-600 font-bold tracking-[0.3em] text-sm uppercase mt-1">{student.branch} BRANCH</p>
+                <h1 className="text-xl md:text-2xl font-black tracking-tighter text-blue-900">S.V.S.N SIDDHARTHA INSTITUTIONS</h1>
+                <p className="text-amber-600 font-bold tracking-[0.3em] text-xs uppercase mt-1">{student.branch} BRANCH</p>
               </div>
             </div>
 
             <div className="space-y-4">
-              <h2 className="text-5xl md:text-7xl font-serif italic text-blue-900">Certificate of Achievement</h2>
-              <p className="text-lg text-gray-500 max-w-lg mx-auto">This official document is proudly presented to</p>
+              <h2 className="text-3xl md:text-4xl font-serif italic text-blue-900">Certificate of Achievement</h2>
+              <p className="text-sm text-gray-500 max-w-lg mx-auto">This official document is proudly presented to</p>
             </div>
 
             <div className="py-8">
-              <h3 className="text-4xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-900 to-amber-600 uppercase tracking-tight">
+              <h3 className="text-2xl md:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-900 to-amber-600 uppercase tracking-tight">
                 {student.name}
               </h3>
               <div className="w-48 h-1 bg-amber-500 mx-auto mt-4 rounded-full" />
@@ -2732,7 +2846,6 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/login-head" element={<HeadLoginPage />} />
           <Route path="/login/:branchId" element={<ActualLoginPage />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="*" element={<Navigate to="/" replace />} />

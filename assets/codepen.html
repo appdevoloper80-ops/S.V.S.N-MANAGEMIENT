@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S.V.S.N Siddhartha Institutions - CodePen Master Sandbox</title>
+  
+  <!-- SVSN Siddhartha Web Fonts & Icons -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" />
+  
+  <!-- CDN Dependencies -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  
+  <style>
+    /* Premium SVSN Corporate Base CSS Styles */
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #040404;
+      color: #ffffff;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    
+    .font-display {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+    }
+    
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Glassmorphism Inner Glow and Scanlines */
+    .glass-card {
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+      position: relative;
+    }
+
+    .glass-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), transparent);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    /* Custom Webkit scrollbar for premium feeling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #020202;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 184, 0, 0.2);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 184, 0, 0.5);
+    }
+
+    /* Animation Shimmers */
+    @keyframes pulse-slow {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.8; }
+    }
+    .animate-pulse-slow {
+      animation: pulse-slow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    
+    .glow-gold {
+      text-shadow: 0 0 12px rgba(255, 184, 0, 0.35);
+    }
+  </style>
+  
+  <!-- Custom Core Tailwind Config -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            gold: {
+              DEFAULT: '#FFB800',
+              light: '#FFD15C',
+              dark: '#C79000',
+            },
+            hologram: '#00F0FF',
+            surface: '#040404',
+            'surface-raised': '#0D0D10',
+            'surface-variant': '#14141A',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- ROOT CONTAINER FOR THE SVSN SYSTEM -->
+  <div id="root"></div>
+
+  <!-- INSTRUCTIONS FOR ONLINE EDITORS (CODEPEN / JSFIDDLE) -->
+  <!-- 
+    NOTE TO DEVELOPERS / STUDENTS & PARENTS:
+    If you want to split this into CodePen's standard separate panels:
+    1. Paste the HTML below inside the <div id="root"></div> block into your HTML tab.
+    2. Paste CSS rules between <style></style> into your CSS tab.
+    3. Paste React code in the <script type="text/babel"> tag into your JS (set JS Preprocessor to Babel).
+  -->
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useCallback } = React;
+
+    // --- Hardcoded Default Database Structure for Parents, Teachers, & Principal Accounts ---
+    const INITIAL_STUDENTS = [
+      {
+        id: "stud_1",
+        name: "Sai Kiran",
+        username: "sai.kiran",
+        passwordPlain: "svsn123",
+        branch: "Techno",
+        role: "STUDENT",
+        class: "10th",
+        section: "A",
+        marks: {
+          FA1: { English: 90, Telugu: 88, Maths: 95, Science: 92, Social: 85, "IIT Maths": 91, "IIT Physics": 89 },
+          FA2: { English: 92, Telugu: 85, Maths: 96, Science: 90, Social: 87, "IIT Maths": 93, "IIT Physics": 90 },
+          SA1: { English: 89, Telugu: 90, Maths: 97, Science: 94, Social: 88, "IIT Maths": 95, "IIT Physics": 92 }
+        }
+      },
+      {
+        id: "stud_2",
+        name: "Priya Verma",
+        username: "priya.v",
+        passwordPlain: "priya99",
+        branch: "Techno",
+        role: "STUDENT",
+        class: "10th",
+        section: "A",
+        marks: {
+          FA1: { English: 94, Telugu: 92, Maths: 88, Science: 85, Social: 90, "IIT Maths": 86, "IIT Physics": 88 },
+          FA2: { English: 95, Telugu: 90, Maths: 89, Science: 87, Social: 92, "IIT Maths": 88, "IIT Physics": 89 }
+        }
+      },
+      {
+        id: "stud_3",
+        name: "Rahul Naidu",
+        username: "rahul.n",
+        passwordPlain: "rahul456",
+        branch: "Olympiad",
+        role: "STUDENT",
+        class: "9th",
+        section: "B",
+        marks: {
+          FA1: { English: 85, Telugu: 82, Maths: 99, Science: 95, Social: 81, "IIT Maths": 98, "IIT Physics": 96 }
+        }
+      }
+    ];
+
+    const BRANCHES = [
+      { id: 'Techno', name: 'Techno School', grades: ['LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'], color: 'from-blue-950 to-indigo-950' },
+      { id: 'Olympiad', name: 'Olympiad School', grades: ['6th', '7th', '8th', '9th', '10th'], color: 'from-amber-950 to-yellow-950' },
+      { id: 'Smart Kidz', name: 'Smart Kidz', grades: ['LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th'], color: 'from-emerald-950 to-teal-900' },
+      { id: 'CBSE', name: 'CBSE School', grades: ['LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'], color: 'from-slate-900 to-zinc-900' }
+    ];
+
+    const SECTIONS = ['A', 'B', 'C', 'D'];
+    const EXAMS = ["FA1", "FA2", "FA3", "FA4", "SA1", "SA2"];
+
+    const BRANCH_SUBJECTS = {
+      'Smart Kidz': ['Telugu', 'Hindi', 'English', 'Maths', 'Science', 'Social', 'GK', 'Computer'],
+      'Techno': ['Telugu', 'Hindi', 'English', 'Maths', 'Science', 'Social', 'IIT Maths', 'IIT Biology', 'IIT Physics', 'IIT Chemistry'],
+      'Olympiad': ['Telugu', 'Hindi', 'English', 'Maths', 'Science', 'Social', 'IIT Maths', 'IIT Biology', 'IIT Physics', 'IIT Chemistry'],
+      'CBSE': ['Telugu', 'Hindi', 'English', 'Maths', 'Science', 'Social', 'IIT Maths', 'IIT Biology', 'IIT Physics', 'IIT Chemistry']
+    };
+
+    // --- REUSABLE UTILITY ICONS ---
+    const Icon = ({ name, className = "w-5 h-5", ...props }) => {
+      useEffect(() => {
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      }, [name]);
+      
+      return <i data-lucide={name} className={className} {...props}></i>;
+    };
+
+    // --- APPLICATION ROOT ENTRY COMPONENT ---
+    function App() {
+      // Manage core application state locally with localStorage backup so CodePen works with real persistence!
+      const [students, setStudents] = useState(() => {
+        const stored = localStorage.getItem('svsn_students');
+        return stored ? JSON.parse(stored) : INITIAL_STUDENTS;
+      });
+
+      const [attendances, setAttendances] = useState(() => {
+        const stored = localStorage.getItem('svsn_attendance');
+        return stored ? JSON.parse(stored) : {};
+      });
+
+      const [examConfigs, setExamConfigs] = useState(() => {
+        const stored = localStorage.getItem('svsn_exam_configs');
+        return stored ? JSON.parse(stored) : { FA1: 50, FA2: 50, FA3: 50, FA4: 50, SA1: 100, SA2: 100 };
+      });
+
+      const [user, setUser] = useState(() => {
+        const stored = localStorage.getItem('svsn_current_user');
+        return stored ? JSON.parse(stored) : null;
+      });
+
+      const [currentBranch, setCurrentBranch] = useState('Techno');
+      const [activeTab, setActiveTab] = useState('DASHBOARD');
+      const [viewingCertificate, setViewingCertificate] = useState(null);
+
+      // Save states on changes
+      useEffect(() => {
+        localStorage.setItem('svsn_students', JSON.stringify(students));
+      }, [students]);
+
+      useEffect(() => {
+        localStorage.setItem('svsn_attendance', JSON.stringify(attendances));
+      }, [attendances]);
+
+      useEffect(() => {
+        localStorage.setItem('svsn_exam_configs', JSON.stringify(examConfigs));
+      }, [examConfigs]);
+
+      useEffect(() => {
+        if (user) {
+          localStorage.setItem('svsn_current_user', JSON.stringify(user));
+        } else {
+          localStorage.removeItem('svsn_current_user');
+        }
+      }, [user]);
+
+      const handleLogout = () => {
+        setUser(null);
+        setActiveTab('DASHBOARD');
+      };
+
+      if (!user) {
+        return (
+          <LoginPage 
+            students={students} 
+            onLoginSuccess={(loggedInUser, branch) => {
+              setUser(loggedInUser);
+              setCurrentBranch(branch);
+            }} 
+          />
+        );
+      }
+
+      const branchStudents = students.filter(s => s.branch === currentBranch);
+
+      return (
+        <div className="min-h-screen flex flex-col md:flex-row bg-[#040404]">
+          
+          {/* DESKTOP SIDEBAR */}
+          <aside className="hidden md:flex w-80 bg-zinc-950 border-r border-zinc-850 p-6 flex-col justify-between shrink-0">
+            <div>
+              <div className="flex items-center gap-3 mb-12">
+                <div className="w-12 h-12 bg-zinc-900 border border-gold/30 rounded-2xl flex items-center justify-center shadow-md">
+                  <Icon name="school" className="w-6 h-6 text-gold" />
+                </div>
+                <div>
+                  <h1 className="font-display font-bold text-sm tracking-tight text-white uppercase leading-none">
+                    S.V.S.N <span className="text-gold">Siddhartha</span>
+                  </h1>
+                  <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-widest">{currentBranch} Branch</span>
+                </div>
+              </div>
+
+              {/* Sidebar Navigation */}
+              <nav className="space-y-2">
+                <button
+                  onClick={() => setActiveTab('DASHBOARD')}
+                  className={`w-full flex items-center gap-4 px-5 py-4 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
+                    activeTab === 'DASHBOARD' ? 'bg-zinc-900 text-gold border border-gold/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+                  }`}
+                >
+                  <Icon name="layout-dashboard" className="w-4 h-4" />
+                  Dashboard
+                </button>
+
+                {user.role !== 'STUDENT' && (
+                  <>
+                    <button
+                      onClick={() => setActiveTab('STUDENTS')}
+                      className={`w-full flex items-center gap-4 px-5 py-4 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
+                        activeTab === 'STUDENTS' ? 'bg-zinc-900 text-gold border border-gold/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+                      }`}
+                    >
+                      <Icon name="users" className="w-4 h-4" />
+                      Students & Grades
+                    </button>
+
+                    <button
+                      onClick={() => setActiveTab('ATTENDANCE')}
+                      className={`w-full flex items-center gap-4 px-5 py-4 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
+                        activeTab === 'ATTENDANCE' ? 'bg-zinc-900 text-gold border border-gold/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+                      }`}
+                    >
+                      <Icon name="calendar-check" className="w-4 h-4" />
+                      Attendance Sheet
+                    </button>
+                  </>
+                )}
+
+                <button
+                  onClick={() => setActiveTab('CERTIFICATES')}
+                  className={`w-full flex items-center gap-4 px-5 py-4 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
+                    activeTab === 'CERTIFICATES' ? 'bg-zinc-900 text-gold border border-gold/10' : 'text-zinc-400 hover:text-white hover:bg-zinc-900/40'
+                  }`}
+                >
+                  <Icon name="award" className="w-4 h-4" />
+                  Certificates
+                </button>
+              </nav>
+            </div>
+
+            {/* User details & logout */}
+            <div className="pt-6 border-t border-zinc-900 space-y-4">
+              <div className="flex items-center gap-3 p-3 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                <div className="w-10 h-10 rounded-xl bg-gold/10 border border-gold/20 flex items-center justify-center text-gold font-bold">
+                  {user.name ? user.name[0] : 'U'}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-bold text-white truncate uppercase">{user.name}</p>
+                  <p className="text-[9px] text-zinc-500 font-bold uppercase">{user.role}</p>
+                </div>
+              </div>
+
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center justify-center gap-2 py-3 border border-zinc-800 hover:border-red-900/30 text-zinc-400 hover:text-red-400 rounded-xl text-xs font-bold uppercase tracking-wider transition"
+              >
+                <Icon name="log-out" className="w-4 h-4" />
+                Sign Out
+              </button>
+            </div>
+          </aside>
+
+          {/* MOBILE NAVIGATION HEADER */}
+          <header className="md:hidden flex items-center justify-between p-4 bg-zinc-950 border-b border-zinc-850">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-zinc-900 rounded-lg flex items-center justify-center border border-gold/20">
+                <Icon name="school" className="w-5 h-5 text-gold" />
+              </div>
+              <span className="font-display font-medium text-sm text-white uppercase">SVSN Siddhartha</span>
+            </div>
+            <button onClick={handleLogout} className="p-2 text-zinc-400 hover:text-red-400">
+              <Icon name="log-out" className="w-5 h-5" />
+            </button>
+          </header>
+
+          {/* MOBILE NAVIGATION BAR (BOTTOM) */}
+          <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-zinc-950/95 backdrop-blur-xl border-t border-zinc-850 p-2 flex justify-around">
+            <button onClick={() => setActiveTab('DASHBOARD')} className={`flex flex-col items-center p-2 rounded-xl ${activeTab === 'DASHBOARD' ? 'text-gold' : 'text-zinc-500'}`}>
+              <Icon name="layout-dashboard" className="w-5 h-5" />
+              <span className="text-[7.5px] uppercase font-bold tracking-wider mt-1">Home</span>
+            </button>
+            {user.role !== 'STUDENT' && (
+              <>
+                <button onClick={() => setActiveTab('STUDENTS')} className={`flex flex-col items-center p-2 rounded-xl ${activeTab === 'STUDENTS' ? 'text-gold' : 'text-zinc-500'}`}>
+                  <Icon name="users" className="w-5 h-5" />
+                  <span className="text-[7.5px] uppercase font-bold tracking-wider mt-1">Grades</span>
+                </button>
+                <button onClick={() => setActiveTab('ATTENDANCE')} className={`flex flex-col items-center p-2 rounded-xl ${activeTab === 'ATTENDANCE' ? 'text-gold' : 'text-zinc-500'}`}>
+                  <Icon name="calendar-check" className="w-5 h-5" />
+                  <span className="text-[7.5px] uppercase font-bold tracking-wider mt-1">Roll</span>
+                </button>
+              </>
+            )}
+            <button onClick={() => setActiveTab('CERTIFICATES')} className={`flex flex-col items-center p-2 rounded-xl ${activeTab === 'CERTIFICATES' ? 'text-gold' : 'text-zinc-500'}`}>
+              <Icon name="award" className="w-5 h-5" />
+              <span className="text-[7.5px] uppercase font-bold tracking-wider mt-1">Vault</span>
+            </button>
+          </nav>
+
+          {/* MAIN DYNAMIC CONTENT SCREEN */}
+          <main className="flex-1 p-5 md:p-8 overflow-y-auto pb-24 md:pb-8">
+            <header className="mb-8">
+              <span className="text-[9.5px] text-gold font-bold uppercase tracking-[0.25em]">S.V.S.N SIDDHARTHA // HUB</span>
+              <h2 className="text-3xl font-display font-bold uppercase text-white mt-1 whitespace-nowrap overflow-hidden text-ellipsis">
+                Welcome, {user.name}
+              </h2>
+            </header>
+
+            {/* ROUTE TAB VIEW */}
+            {activeTab === 'DASHBOARD' && (
+              user.role === 'STUDENT' ? (
+                <StudentDashboard student={user} examConfigs={examConfigs} subjects={BRANCH_SUBJECTS[currentBranch]} setViewingCertificate={setViewingCertificate} />
+              ) : (
+                <StaffDashboard branchStudents={branchStudents} branch={currentBranch} />
+              )
+            )}
+
+            {activeTab === 'STUDENTS' && user.role !== 'STUDENT' && (
+              <StudentsManagement 
+                branchStudents={branchStudents} 
+                branch={currentBranch} 
+                examConfigs={examConfigs}
+                subjects={BRANCH_SUBJECTS[currentBranch]} 
+                setStudents={setStudents}
+              />
+            )}
+
+            {activeTab === 'ATTENDANCE' && user.role !== 'STUDENT' && (
+              <AttendanceSheet 
+                branchStudents={branchStudents} 
+                attendances={attendances} 
+                setAttendances={setAttendances} 
+              />
+            )}
+
+            {activeTab === 'CERTIFICATES' && (
+              <CertificatesView 
+                user={user} 
+                branchStudents={branchStudents} 
+                setViewingCertificate={setViewingCertificate} 
+              />
+            )}
+          </main>
+
+          {/* CERTIFICATE MODAL */}
+          {viewingCertificate && (
+            <CertificateModal 
+              student={viewingCertificate} 
+              examConfigs={examConfigs} 
+              onClose={() => setViewingCertificate(null)} 
+            />
+          )}
+
+        </div>
+      );
+    }
+
+    // --- SUBCOMPONENTS ---
+
+    // 1. LOGIN SCREEN COMPONENT
+    function LoginPage({ students, onLoginSuccess }) {
+      const [role, setRole] = useState('STUDENT');
+      const [branch, setBranch] = useState('Techno');
+      const [username, setUsername] = useState('');
+      const [password, setPassword] = useState('');
+      const [error, setError] = useState('');
+
+      const handleLoginSubmit = (e) => {
+        e.preventDefault();
+        setError('');
+
+        const userVal = username.trim().toLowerCase();
+        const passVal = password.trim();
+
+        if (!userVal || !passVal) {
+          setError('Please fill in both fields');
+          return;
+        }
+
+        // Hardcoded Principal Credential Flow 
+        if (role === 'HEAD') {
+          if (userVal === 'principal' && passVal === 'admin123') {
+            onLoginSuccess({ id: 'principal_id', name: 'Principal Hub', role: 'HEAD', branch }, branch);
+            return;
+          }
+        }
+
+        // Hardcoded Teacher Credential Flow
+        if (role === 'TEACHER') {
+          if (userVal === 'teacher' && passVal === 'teacher123') {
+            onLoginSuccess({ id: 'teacher_id', name: 'Senior Instructor', role: 'TEACHER', branch }, branch);
+            return;
+          }
+        }
+
+        // Student Database Match Flow
+        if (role === 'STUDENT') {
+          const match = students.find(s => s.username === userVal && s.passwordPlain === passVal && s.branch === branch);
+          if (match) {
+            onLoginSuccess(match, branch);
+            return;
+          }
+        }
+
+        setError('Access Denied. Check credentials & branch matching.');
+      };
+
+      return (
+        <div className="min-h-screen flex items-center justify-center p-4 bg-[#040404]">
+          <div className="w-full max-w-md glass-card rounded-[2.25rem] p-6 md:p-8">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 bg-[#0E0E12] border border-gold/20 rounded-[1.5rem] mx-auto flex items-center justify-center shadow-lg mb-4">
+                <Icon name="school" className="w-8 h-8 text-gold" />
+              </div>
+              <h2 className="text-2xl font-display font-medium text-white tracking-tight leading-tight uppercase">S.V.S.N Siddhartha</h2>
+              <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mt-1">Management Portal</span>
+            </div>
+
+            {/* Login Error Alert */}
+            {error && (
+              <div className="mb-4 bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-red-400 text-[10px] font-bold uppercase text-center">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              {/* Role Select */}
+              <div>
+                <label className="text-[9.5px] font-bold text-zinc-500 uppercase tracking-wider block mb-1">Your Role Space</label>
+                <select 
+                  value={role} 
+                  onChange={(e) => { setRole(e.target.value); setError(''); }}
+                  className="w-full bg-zinc-950 border border-zinc-850 text-xs py-3.5 px-3 rounded-xl text-white outline-none focus:border-gold/30 uppercase tracking-widest font-bold font-mono"
+                >
+                  <option value="STUDENT">Parent & Student</option>
+                  <option value="TEACHER">Class Instructor</option>
+                  <option value="HEAD">Principal Console</option>
+                </select>
+              </div>
+
+              {/* Branch Select */}
+              <div>
+                <label className="text-[9.5px] font-bold text-zinc-500 uppercase tracking-wider block mb-1">School Division</label>
+                <select 
+                  value={branch} 
+                  onChange={(e) => { setBranch(e.target.value); setError(''); }}
+                  className="w-full bg-zinc-950 border border-zinc-850 text-xs py-3.5 px-3 rounded-xl text-white outline-none focus:border-gold/30 uppercase tracking-widest font-bold"
+                >
+                  {BRANCHES.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
+
+              {/* Username Input */}
+              <div>
+                <label className="text-[9.5px] font-bold text-zinc-500 uppercase tracking-wider block mb-1">Username Key</label>
+                <div className="relative">
+                  <Icon name="user-round" className="absolute left-4 top-3.5 w-4 h-4 text-zinc-600" />
+                  <input 
+                    type="text" 
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="e.g. sai.kiran or teacher"
+                    className="w-full bg-zinc-950 border border-zinc-850 text-xs py-3.5 pl-11 pr-3 rounded-xl text-white outline-none placeholder:text-zinc-600 focus:border-gold/30 font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Password Input */}
+              <div>
+                <label className="text-[9.5px] font-bold text-zinc-500 uppercase tracking-wider block mb-1">Secure Pin</label>
+                <div className="relative">
+                  <Icon name="key" className="absolute left-4 top-3.5 w-4 h-4 text-zinc-600" />
+                  <input 
+                    type="password" 
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter password PIN"
+                    className="w-full bg-zinc-950 border border-zinc-850 text-xs py-3.5 pl-11 pr-3 rounded-xl text-white outline-none placeholder:text-zinc-600 focus:border-gold/30 font-mono"
+                  />
+                </div>
+              </div>
+
+              <button 
+                type="submit"
+                className="w-full bg-gold text-black font-extrabold text-xs uppercase tracking-widest py-4 rounded-xl shadow-lg hover:bg-gold-light active:scale-95 transition-transform"
+              >
+                Sign In To System
+              </button>
+            </form>
+
+            {/* Help Prompt for Parents in Phone Screen or Web */}
+            <p className="text-[10px] text-zinc-500 text-center uppercase tracking-wider mt-6 leading-relaxed">
+              Parent Logins: Use your child's student username (sai.kiran // svsn123) with Student filter selected.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // 2. PARENT & STUDENT METRIC CARD VIEW 
+    function StudentDashboard({ student, examConfigs, subjects, setViewingCertificate }) {
+      const [selectedExam, setSelectedExam] = useState("FA1");
+      const examMarks = student.marks?.[selectedExam] || {};
+      const totalMarks = Object.values(examMarks).reduce((a, b) => a + Number(b), 0);
+      const maxPerSubject = examConfigs[selectedExam] || 50;
+      const possibleTotal = subjects.length * maxPerSubject;
+      const percentage = possibleTotal > 0 ? (totalMarks / possibleTotal) * 100 : 0;
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 bg-zinc-900/40 p-4 border border-zinc-850 rounded-[1.5rem]">
+            <div className="flex items-center gap-3">
+              <span className="text-xs uppercase font-black text-zinc-400">Selected Term Exam</span>
+              <select
+                value={selectedExam}
+                onChange={(e) => setSelectedExam(e.target.value)}
+                className="bg-black border border-gold/30 text-gold font-bold py-2 px-4 rounded-xl text-xs uppercase outline-none cursor-pointer"
+              >
+                {EXAMS.map(ex => <option key={ex} value={ex}>{ex} Report Card</option>)}
+              </select>
+            </div>
+            <button 
+              onClick={() => {
+                if (window.confetti) window.confetti();
+                setViewingCertificate(student);
+              }}
+              className="bg-gold text-black py-2.5 px-5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2"
+            >
+              <Icon name="award" className="w-4 h-4" /> Export Certificate
+            </button>
+          </div>
+
+          {/* Core Analytics Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="glass-card rounded-[1.75rem] p-5">
+              <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block mb-2">Registration Space</span>
+              <p className="text-3xl font-display font-bold uppercase text-white leading-none">Grade {student.class}</p>
+              <span className="text-[9.5px] text-zinc-400 uppercase mt-2 block font-mono">Roll Sec: {student.section}</span>
+            </div>
+
+            <div className="glass-card rounded-[1.75rem] p-5">
+              <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block mb-2">Subject Performance</span>
+              <p className="text-3xl font-display font-bold uppercase text-gold leading-none">{percentage.toFixed(1)}%</p>
+              <span className="text-[9.5px] text-zinc-400 uppercase mt-2 block font-mono">Overall Aggregate Score</span>
+            </div>
+
+            <div className="glass-card rounded-[1.75rem] p-5">
+              <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block mb-2">Status Outcome</span>
+              <p className={`text-3xl font-display font-bold uppercase leading-none ${percentage >= 35 ? 'text-emerald-400' : 'text-red-400'}`}>
+                {percentage >= 35 ? 'Academic Pass' : 'Academic Fail'}
+              </p>
+              <span className="text-[9.5px] text-zinc-400 uppercase mt-2 block font-mono">Progress Check Verified</span>
+            </div>
+          </div>
+
+          {/* Subject Grade Table list */}
+          <div className="glass-card rounded-[2rem] p-6">
+            <div className="flex items-center justify-between mb-4 pb-2 border-b border-zinc-900">
+              <h3 className="text-lg font-display text-white uppercase font-bold text-ellipsis overflow-hidden">Progress Card: Individual Marks</h3>
+              <span className="text-xs text-zinc-500 font-mono font-bold">Max points: {maxPerSubject}</span>
+            </div>
+
+            <div className="space-y-4">
+              {subjects.map(sub => {
+                const acquired = Number(examMarks[sub]) || 0;
+                const percent = (acquired / maxPerSubject) * 100;
+
+                return (
+                  <div key={sub} className="flex flex-col gap-1.5 p-3.5 bg-zinc-900/40 border border-zinc-850/50 rounded-2xl hover:bg-zinc-900/60 transition">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs uppercase font-extrabold text-zinc-300">{sub}</span>
+                      <span className={`text-xs font-mono font-bold ${percent < 35 ? 'text-red-400' : 'text-gold'}`}>{acquired} / {maxPerSubject}</span>
+                    </div>
+                    <div className="h-2 w-full bg-zinc-950 rounded-full overflow-hidden border border-zinc-850 shadow-inner">
+                      <div className={`h-full rounded-full ${percent < 35 ? 'bg-red-500' : 'bg-gold'}`} style={{ width: `${percent}%` }}></div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 3. STAFF DASHBOARD KPI ANALYTICS CARD
+    function StaffDashboard({ branchStudents }) {
+      const topRankCount = branchStudents.filter(s => {
+        const allMarks = Object.values(s.marks || {}).flatMap(subObj => Object.values(subObj));
+        const avg = allMarks.length > 0 ? allMarks.reduce((a, b) => a + Number(b), 0) / allMarks.length : 0;
+        return avg >= 40; // Simulated high performing check
+      }).length;
+
+      return (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="glass-card rounded-[2rem] p-6">
+            <div className="flex items-center justify-between mb-6">
+              <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Total Enrolled Group</span>
+              <Icon name="users" className="text-gold" />
+            </div>
+            <p className="text-5xl font-display font-black text-white italic">{branchStudents.length}</p>
+            <span className="text-[9px] text-zinc-400 uppercase font-bold tracking-widest mt-4 block font-mono">Official Active Students</span>
+          </div>
+
+          <div className="glass-card rounded-[2rem] p-6">
+            <div className="flex items-center justify-between mb-6">
+              <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Academics Distinction</span>
+              <Icon name="trophy" className="text-gold" />
+            </div>
+            <p className="text-5xl font-display font-black text-gold italic">{topRankCount}</p>
+            <span className="text-[9px] text-emerald-400 uppercase font-bold tracking-wider mt-4 block">+12% over last term</span>
+          </div>
+
+          <div className="glass-card rounded-[2rem] p-6">
+            <div className="flex items-center justify-between mb-6">
+              <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Secure Status</span>
+              <Icon name="shield-check" className="text-gold" />
+            </div>
+            <p className="text-5xl font-display font-black text-white italic">ACTIVE</p>
+            <span className="text-[9px] text-indigo-400 uppercase font-bold tracking-wider mt-4 block">100% cloud network up</span>
+          </div>
+        </div>
+      );
+    }
+
+    // 4. STUDENT GRADES MANAGEMENT EDIT SHEET (TEACHER / PRINCIPAL) 
+    function StudentsManagement({ branchStudents, branch, examConfigs, subjects, setStudents }) {
+      const [searchTerm, setSearchTerm] = useState('');
+      const [editingStudent, setEditingStudent] = useState(null);
+      const [selectedExam, setSelectedExam] = useState('FA1');
+      const maxMarks = examConfigs[selectedExam] || 50;
+
+      const filtered = branchStudents.filter(s => {
+        const term = searchTerm.toLowerCase();
+        return s.name.toLowerCase().includes(term) || s.username.toLowerCase().includes(term);
+      });
+
+      const handleSaveMarks = (updatedMarks) => {
+        setStudents(prev => prev.map(s => s.id === editingStudent.id ? { ...s, marks: { ...s.marks, [selectedExam]: updatedMarks } } : s));
+        setEditingStudent(null);
+        if (window.confetti) window.confetti();
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="relative w-full max-w-sm">
+              <Icon name="search" className="absolute left-4 top-3.5 w-4.5 h-4.5 text-zinc-500" />
+              <input 
+                type="text" 
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search matching names..."
+                className="w-full bg-zinc-950 border border-zinc-850 pl-11 pr-4 py-3.5 text-xs rounded-xl outline-none text-white placeholder:text-zinc-600 focus:border-gold/30 font-mono uppercase"
+              />
+            </div>
+
+            <div className="flex bg-zinc-900 border border-zinc-850 rounded-xl p-1">
+              {EXAMS.slice(0, 4).map(ex => (
+                <button 
+                  key={ex} 
+                  onClick={() => setSelectedExam(ex)}
+                  className={`px-4 py-2 rounded-lg text-[10px] uppercase font-bold tracking-wider ${selectedExam === ex ? 'bg-zinc-800 text-gold' : 'text-zinc-500 hover:text-white'}`}
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="glass-card rounded-[2rem] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[650px]">
+                <thead>
+                  <tr className="bg-zinc-900 border-b border-zinc-850">
+                    <th className="p-5 text-[10.5px] font-bold text-zinc-500 uppercase tracking-wider">Candidate Name</th>
+                    <th className="p-5 text-[10.5px] font-bold text-zinc-500 uppercase tracking-wider">Verification Key</th>
+                    <th className="p-5 text-[10.5px] font-bold text-zinc-500 uppercase tracking-wider">Exam Aggregate</th>
+                    <th className="p-5 text-[10.5px] font-bold text-zinc-500 uppercase tracking-wider text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-900">
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan="4" className="p-12 text-center text-xs text-zinc-500 uppercase tracking-widest leading-loose">No institutional records match your search query.</td>
+                    </tr>
+                  ) : (
+                    filtered.map(s => {
+                      const examMarks = s.marks?.[selectedExam] || {};
+                      const totalAcquired = Object.values(examMarks).reduce((a, b) => a + Number(b), 0);
+                      const totalPossible = subjects.length * maxMarks;
+                      const percentage = totalPossible > 0 ? (totalAcquired / totalPossible) * 100 : 0;
+
+                      return (
+                        <tr key={s.id} className="hover:bg-zinc-900/20">
+                          <td className="p-5">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-white font-bold">{s.name[0]}</div>
+                              <div>
+                                <p className="text-xs font-bold text-white uppercase">{s.name}</p>
+                                <p className="text-[10px] text-zinc-500 font-mono">Grade {s.class} // Sec {s.section}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="p-5">
+                            <div className="space-y-1">
+                              <div><span className="text-[8.5px] text-zinc-500 w-8 inline-block uppercase">User</span><code className="text-xs text-white bg-black/40 border border-zinc-850 px-2 py-0.5 rounded-md font-mono">{s.username}</code></div>
+                              <div><span className="text-[8.5px] text-gold/530 w-8 inline-block uppercase">Pass</span><code className="text-xs text-gold bg-gold/10 border border-gold/20 px-2 py-0.5 rounded-md font-mono">{s.passwordPlain}</code></div>
+                            </div>
+                          </td>
+                          <td className="p-5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-mono font-bold text-white">{percentage.toFixed(0)}%</span>
+                              <div className="w-20 h-1.5 bg-zinc-950 rounded-full overflow-hidden">
+                                <div className="h-full bg-gold" style={{ width: `${percentage}%` }}></div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="p-5 text-right">
+                            <button 
+                              onClick={() => setEditingStudent(s)}
+                              className="p-2.5 bg-zinc-900 border border-zinc-800 hover:border-gold/30 rounded-lg text-gold text-xs font-bold uppercase tracking-wider hover:bg-zinc-800"
+                            >
+                              Update Grades
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {editingStudent && (
+            <MarksEditModal 
+              student={editingStudent} 
+              selectedExam={selectedExam} 
+              maxMarks={maxMarks} 
+              subjects={subjects} 
+              onSave={handleSaveMarks} 
+              onClose={() => setEditingStudent(null)} 
+            />
+          )}
+
+        </div>
+      );
+    }
+
+    // 5. MARKS EDITING MODAL BACKDROP (TEACHER & PRINCIPAL MODAL)
+    function MarksEditModal({ student, selectedExam, maxMarks, subjects, onSave, onClose }) {
+      const [marks, setMarks] = useState(() => {
+        const defaultMarks = {};
+        subjects.forEach(sub => {
+          defaultMarks[sub] = student.marks?.[selectedExam]?.[sub] || 0;
+        });
+        return defaultMarks;
+      });
+
+      const handleScoreChange = (sub, val) => {
+        let parsed = parseInt(val) || 0;
+        if (parsed > maxMarks) parsed = maxMarks;
+        if (parsed < 0) parsed = 0;
+        setMarks(prev => ({ ...prev, [sub]: parsed }));
+      };
+
+      return (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-[9999]">
+          <div className="w-full max-w-md bg-zinc-950 border border-zinc-850 rounded-[2.5rem] p-6 shadow-2xl space-y-6">
+            <div className="flex justify-between items-center pb-2 border-b border-zinc-900">
+              <div>
+                <span className="text-[9px] text-gold uppercase tracking-widest block font-bold">Editing Grades - {selectedExam}</span>
+                <h3 className="text-lg font-display font-bold text-white uppercase">{student.name}</h3>
+              </div>
+              <button onClick={onClose} className="p-2 text-zinc-400 hover:text-white"><Icon name="x" /></button>
+            </div>
+
+            <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
+              {subjects.map(sub => (
+                <div key={sub} className="flex items-center justify-between p-3 bg-zinc-900/50 border border-zinc-850 rounded-2xl">
+                  <span className="text-xs font-bold uppercase text-zinc-300">{sub}</span>
+                  <div className="flex items-center gap-2">
+                    <input 
+                      type="number" 
+                      value={marks[sub]}
+                      onChange={(e) => handleScoreChange(sub, e.target.value)}
+                      className="w-16 bg-black border border-zinc-800 text-center py-2 px-1 rounded-xl text-xs font-mono font-bold text-gold focus:border-gold/40 outline-none"
+                    />
+                    <span className="text-[10px] text-zinc-500 font-bold">/ {maxMarks}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-3 pt-4 border-t border-zinc-900">
+              <button onClick={onClose} className="flex-1 py-3 bg-zinc-900 border border-zinc-800 rounded-xl text-xs font-extrabold uppercase tracking-widest text-white">Cancel</button>
+              <button onClick={() => onSave(marks)} className="flex-1 py-3 bg-gold rounded-xl text-xs font-extrabold uppercase tracking-widest text-black shadow-lg">Save Marksheet</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 6. ATTENDANCE TRACKER ROLL SHEET PAGE
+    function AttendanceSheet({ branchStudents, attendances, setAttendances }) {
+      const [currentDate, setCurrentDate] = useState(() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      });
+
+      const handleAttendanceChange = (studId, status) => {
+        setAttendances(prev => ({
+          ...prev,
+          [currentDate]: {
+            ...(prev[currentDate] || {}),
+            [studId]: status
+          }
+        }));
+      };
+
+      const handleMarkAllPresent = () => {
+        const fullDay = {};
+        branchStudents.forEach(s => {
+          fullDay[s.id] = 'PRESENT';
+        });
+        setAttendances(prev => ({ ...prev, [currentDate]: fullDay }));
+        if (window.confetti) window.confetti();
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 bg-zinc-900/40 p-4 border border-zinc-850 rounded-2xl">
+            <div className="flex items-center gap-3">
+              <Icon name="calendar" className="text-gold" />
+              <input 
+                type="date" 
+                value={currentDate}
+                onChange={(e) => setCurrentDate(e.target.value)}
+                className="bg-black border border-zinc-800 rounded-xl p-2 px-3 text-xs text-white select-none pointer-events-auto outline-none"
+              />
+            </div>
+            <button 
+              onClick={handleMarkAllPresent}
+              className="px-4 py-2.5 bg-gold text-black rounded-xl text-xs font-black uppercase tracking-wider"
+            >
+              Mark Roster Present
+            </button>
+          </div>
+
+          <div className="glass-card rounded-[2rem] overflow-hidden">
+            <div className="p-5 border-b border-zinc-900 bg-zinc-900/40">
+              <h3 className="text-xs uppercase font-black text-white leading-none">Roster: Attendance Roster Sheet</h3>
+            </div>
+            
+            <div className="divide-y divide-zinc-900">
+              {branchStudents.length === 0 ? (
+                <p className="p-8 text-center text-xs text-zinc-500 uppercase">No student registers connected to your classroom branch.</p>
+              ) : (
+                branchStudents.map(s => {
+                  const status = attendances[currentDate]?.[s.id] || 'PRESENT';
+
+                  return (
+                    <div key={s.id} className="flex justify-between items-center p-4 hover:bg-zinc-900/20">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 bg-zinc-900 rounded-lg flex items-center justify-center font-bold text-white">{s.name[0]}</div>
+                        <div>
+                          <p className="text-xs font-bold uppercase text-white">{s.name}</p>
+                          <p className="text-[9px] text-zinc-500 uppercase">Grade {s.class} // Sec {s.section}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex bg-black p-1 border border-zinc-850 rounded-xl">
+                        <button 
+                          onClick={() => handleAttendanceChange(s.id, 'PRESENT')}
+                          className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition ${status === 'PRESENT' ? 'bg-emerald-500 text-white shadow-md' : 'text-zinc-500'}`}
+                        >
+                          Present
+                        </button>
+                        <button 
+                          onClick={() => handleAttendanceChange(s.id, 'ABSENT')}
+                          className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition ${status === 'ABSENT' ? 'bg-red-500 text-white shadow-md' : 'text-zinc-500'}`}
+                        >
+                          Absent
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 7. CERTIFICATES GENERAL VAULT SCREEN SELECTOR
+    function CertificatesView({ user, branchStudents, setViewingCertificate }) {
+      if (user.role === 'STUDENT') {
+        return (
+          <div className="flex flex-col items-center justify-center text-center p-10 bg-zinc-950 rounded-[2.5rem] border border-zinc-850 space-y-6">
+            <div className="w-20 h-20 bg-gold/10 border border-gold/20 rounded-full flex items-center justify-center text-gold mx-auto">
+              <Icon name="award" className="w-10 h-10" />
+            </div>
+            <div>
+              <h2 className="text-xl font-display font-extrabold text-white uppercase">Your Institutional Achievement Vault</h2>
+              <p className="text-zinc-500 text-xs uppercase mt-2 max-w-sm tracking-wider leading-relaxed mx-auto">Click below to generate and export your official credentials file.</p>
+            </div>
+            <button 
+              onClick={() => {
+                if (window.confetti) window.confetti();
+                setViewingCertificate(user);
+              }}
+              className="bg-gold text-black px-8 py-3.5 rounded-xl text-xs font-extrabold uppercase tracking-widest shadow-lg"
+            >
+              Generate Certificate
+            </button>
+          </div>
+        );
+      }
+
+      return (
+        <div className="space-y-6">
+          <div className="p-4 bg-zinc-900/40 border border-zinc-850 rounded-2xl flex items-center gap-3">
+            <Icon name="award" className="text-gold" />
+            <h3 className="text-xs uppercase font-black text-white tracking-widest">Select candidate to generate SVSN Siddhartha Institutional certificate</h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {branchStudents.map(s => (
+              <div key={s.id} className="glass-card rounded-[2rem] p-5 flex flex-col justify-between hover:border-gold/20 transition-all">
+                <div className="text-center space-y-3 mb-6">
+                  <div className="w-12 h-12 bg-gold/10 rounded-xl flex items-center justify-center mx-auto text-gold"><Icon name="award" /></div>
+                  <h4 className="text-xs uppercase font-extrabold text-white">{s.name}</h4>
+                  <p className="text-[10px] text-zinc-500 font-mono">Roll: {s.username}</p>
+                </div>
+                <button 
+                  onClick={() => {
+                    if (window.confetti) window.confetti();
+                    setViewingCertificate(s);
+                  }}
+                  className="w-full bg-zinc-900 border border-zinc-800 text-gold py-2 rounded-xl text-xs font-bold uppercase hover:bg-zinc-800"
+                >
+                  View Award
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // 8. FINAL INSTITUTIONAL CERTIFICATE MODAL PREVIEW
+    function CertificateModal({ student, examConfigs, onClose }) {
+      const allExams = Object.keys(student.marks || {});
+      const totalScore = allExams.reduce((sum, exam) => {
+        return sum + Object.values(student.marks[exam]).reduce((s, b) => s + Number(b), 0);
+      }, 0);
+
+      const maxConfiguredVal = Object.values(examConfigs).reduce((a, b) => a + Number(b), 0);
+
+      const handlePrint = () => {
+        window.print();
+      };
+
+      return (
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-[9999] overflow-y-auto">
+          <div className="w-full max-w-2xl bg-zinc-950 border border-gold/10 rounded-[3rem] p-6 md:p-10 shadow-3xl text-center space-y-8 relative my-8">
+            <div className="absolute top-6 right-6">
+              <button onClick={onClose} className="p-2 text-zinc-500 hover:text-white"><Icon name="x" className="w-6 h-6" /></button>
+            </div>
+
+            {/* Print Friendly Boundary */}
+            <div id="print-boundary" className="border-4 border-double border-gold/30 p-10 space-y-8 rounded-[2rem] bg-[#020202]/50">
+              
+              {/* Institution Emblem */}
+              <div className="space-y-2">
+                <h2 className="text-xl font-display text-gold font-extrabold tracking-[0.2em] select-none">S.V.S.N SIDDHARTHA</h2>
+                <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-[0.34em] block">EDUCATIONAL TRUST BOARD</span>
+              </div>
+
+              <div className="space-y-4">
+                <h1 className="text-2xl font-display font-bold text-white uppercase italic tracking-tighter">Certificate of Achievement</h1>
+                <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed uppercase tracking-wider">
+                  This standard credential documents that student candidate <span className="text-white font-extrabold">{student.name}</span> has successfully participated and excelled performance during matriculate terminal assessments.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 max-w-sm mx-auto border-t border-b border-zinc-900 py-6 my-6">
+                <div>
+                  <span className="text-[8.5px] text-zinc-500 font-bold block uppercase tracking-wider">Matriculation Class</span>
+                  <p className="text-sm text-gold font-bold uppercase mt-1">Grade {student.class} // {student.section}</p>
+                </div>
+                <div>
+                  <span className="text-[8.5px] text-zinc-500 font-bold block uppercase tracking-wider">Educational Block</span>
+                  <p className="text-sm text-white font-bold uppercase mt-1">{student.branch}</p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-[8.5px] text-zinc-500 uppercase tracking-widest block">Institutional Verifiable Hash ID</span>
+                <code className="text-[9.5px] text-zinc-500 font-mono italic">SVSN-SECURE-SHA-{Math.floor(100000 + Math.random() * 900000)}</code>
+              </div>
+            </div>
+
+            <div className="flex gap-4 max-w-md mx-auto">
+              <button onClick={onClose} className="flex-1 py-3 bg-zinc-900 border border-zinc-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider">Close Preview</button>
+              <button onClick={handlePrint} className="flex-1 py-3 bg-gold text-black font-extrabold rounded-xl text-xs uppercase tracking-widest shadow-lg">Print / Export PDF</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // --- COMPILE REACT COMPONENT ---
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>

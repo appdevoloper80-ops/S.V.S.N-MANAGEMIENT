@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "attendance": {
+      "title": "Attendance",
+      "description": "Daily attendance record for students marked by teachers",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "description": "Unique ID of the student"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the attendance, format YYYY-MM-DD"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PRESENT", "ABSENT", "LATE"],
+          "description": "Attendance status of the student"
+        },
+        "class": {
+          "type": "string",
+          "description": "Class of the student"
+        },
+        "section": {
+          "type": "string",
+          "description": "Section of the class"
+        },
+        "branch": {
+          "type": "string",
+          "description": "Branch of the school"
+        },
+        "markedBy": {
+          "type": "string",
+          "description": "ID of the teacher who marked this record"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of when this record was updated"
+        }
+      },
+      "required": ["studentId", "date", "status", "class", "section", "branch", "markedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/attendance/{recordId}": {
+      "schema": "attendance",
+      "description": "Collection storing student attendance records"
+    }
+  }
+}

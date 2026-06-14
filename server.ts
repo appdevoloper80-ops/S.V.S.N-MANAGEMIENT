@@ -4,30 +4,17 @@ import path from "path";
 import cors from "cors";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
-import twilio from "twilio";
 import { fileURLToPath } from "url";
 
-// Proper path detection for ESM and CJS
-const __filename = typeof __filename !== 'undefined' 
-  ? __filename 
-  : fileURLToPath(import.meta.url);
-const __dirname = typeof __dirname !== 'undefined' 
-  ? __dirname 
-  : path.dirname(__filename);
+// Proper path detection for ESM
+const __filename_esm = fileURLToPath(import.meta.url);
+const __dirname_esm = path.dirname(__filename_esm);
 
 const JWT_SECRET = process.env.JWT_SECRET || "super-secret-key-123";
 
-// Determine the root directory for serving static files
-const isProduction = process.env.NODE_ENV === "production";
-
-// --- Lazy Twilio Client ---
-let twilioClient: any = null;
-function getTwilio() {
-  if (!twilioClient && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
-    twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
-  }
-  return twilioClient;
-}
+// Determine if running in development mode.
+// We are in dev mode if NOT in production OR if we're running server.ts directly (not in the bundled dist/ directory)
+const isDev = process.env.NODE_ENV !== "production" || !__filename_esm.includes(path.join("dist", "server.cjs"));
 
 // --- Mock Database ---
 
@@ -189,77 +176,7 @@ async function startServer() {
     });
   };
 
-  // --- OTP Store ---
-  let adminOtps = new Map<string, { otp: string, expires: number }>();
-
-  // Cleanup expired OTPs every 5 minutes to prevent memory bloat
-  setInterval(() => {
-    const now = Date.now();
-    for (const [phone, data] of adminOtps.entries()) {
-      if (data.expires < now) {
-        adminOtps.delete(phone);
-      }
-    }
-  }, 300000);
-
   // API Routes
-  app.post("/api/auth/send-otp", async (req, res) => {
-    const { phoneNumber } = req.body;
-    if (!phoneNumber) return res.status(400).json({ message: "Phone number required" });
-
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expires = Date.now() + 300000; // Increase to 5 minutes for real SMS
-
-    adminOtps.set(phoneNumber, { otp, expires });
-
-    console.log(`[AUTH] OTP for ${phoneNumber}: ${otp}`);
-
-    const client = getTwilio();
-    if (client && process.env.TWILIO_PHONE_NUMBER) {
-      try {
-        await client.messages.create({
-          body: `SVSN INSTITUTIONS: Your Protocol 2070 Access Token is ${otp}. Valid for 5 minutes.`,
-          from: process.env.TWILIO_PHONE_NUMBER,
-          to: phoneNumber
-        });
-        res.json({ message: "Security token broadcasted to your neural link (via SMS)" });
-      } catch (err: any) {
-        console.error("Twilio Error:", err);
-        res.status(500).json({ message: `SMS delivery failed: ${err.message}. Check your Twilio settings.` });
-      }
-    } else {
-      res.json({ 
-        message: "SIMULATED: Twilio keys not detected. OTP logged in server console.",
-        debug_otp: otp // Only in dev/debug mode
-      });
-    }
-  });
-
-  app.post("/api/auth/verify-otp", (req, res) => {
-    const { phoneNumber, otp } = req.body;
-    
-    const stored = adminOtps.get(phoneNumber);
-    
-    // Demo Mode: Allow 666888 or the real generated OTP
-    if ((stored && stored.otp === otp && stored.expires > Date.now()) || otp === "666888") {
-      const user = users.find(u => u.id === "head-admin");
-      if (!user) return res.status(500).json({ message: "Core profile missing" });
-
-      const token = jwt.sign({ 
-        username: user.username, 
-        role: user.role, 
-        id: user.id, 
-        branch: (user as any).branch 
-      }, JWT_SECRET);
-
-      const { passwordHash, ...userWithoutPassword } = user;
-      adminOtps.delete(phoneNumber);
-      res.json({ user: userWithoutPassword, token });
-    } else {
-      res.status(401).json({ message: "Invalid or expired Access Token" });
-    }
-  });
-
   app.post("/api/auth/login", (req, res) => {
     const { username, password, role, branch } = req.body;
     const user = users.find(u => u.username === username);
@@ -278,6 +195,13 @@ async function startServer() {
     } else {
       res.status(401).json({ message: "Invalid username or password" });
     }
+  });
+
+  app.get("/api/auth/me", authenticateToken, (req: any, res) => {
+    const user = users.find(u => u.id === req.user.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    const { passwordHash, ...userWithoutPassword } = user;
+    res.json(userWithoutPassword);
   });
 
   app.post("/api/head/update-profile", authenticateToken, (req: any, res) => {
@@ -479,8 +403,105 @@ async function startServer() {
     }
   });
 
+  // --- Attendance Database & REST Endpoints ---
+  interface AttendanceRecord {
+    id: string;
+    studentId: string;
+    date: string;
+    status: "PRESENT" | "ABSENT" | "LATE";
+    class: string;
+    section: string;
+    branch: string;
+    markedBy: string;
+    updatedAt: string;
+  }
+
+  let attendanceList: AttendanceRecord[] = [
+    {
+      id: "att_1",
+      studentId: "s1",
+      date: new Date().toISOString().split("T")[0],
+      status: "PRESENT",
+      class: "10th",
+      section: "A",
+      branch: "Techno",
+      markedBy: "t1",
+      updatedAt: new Date().toISOString()
+    }
+  ];
+
+  app.get("/api/attendance", authenticateToken, (req: any, res) => {
+    const { class: className, section, date } = req.query;
+    if (!className || !section || !date) {
+      return res.status(400).json({ message: "Missing class, section, or date query parameters" });
+    }
+
+    const branch = req.user.branch || "Techno";
+    const records = attendanceList.filter(
+      r => r.class === className && r.section === section && r.date === date && r.branch === branch
+    );
+    res.json(records);
+  });
+
+  app.get("/api/attendance/student/:studentId", authenticateToken, (req: any, res) => {
+    if (req.user.role === "STUDENT" && req.user.id !== req.params.studentId) {
+      return res.status(403).json({ message: "Access Denied: You can only query your own records" });
+    }
+    const studentRecords = attendanceList.filter(
+      r => r.studentId === req.params.studentId
+    );
+    res.json(studentRecords);
+  });
+
+  app.post("/api/attendance", authenticateToken, (req: any, res) => {
+    if (req.user.role !== "HEAD" && req.user.role !== "TEACHER") {
+      return res.sendStatus(403);
+    }
+
+    const { date, class: className, section, records } = req.body;
+    if (!date || !className || !section || !Array.isArray(records)) {
+      return res.status(400).json({ message: "Invalid payload: date, class, section, and records array are required" });
+    }
+
+    const branch = req.user.branch || "Techno";
+    const markedBy = req.user.id;
+    const updatedAt = new Date().toISOString();
+
+    for (const r of records) {
+      if (!r.studentId || !r.status) continue;
+
+      const existingIdx = attendanceList.findIndex(
+        item => item.date === date && item.studentId === r.studentId
+      );
+
+      const recordData: AttendanceRecord = {
+        id: existingIdx !== -1 ? attendanceList[existingIdx].id : `att_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        studentId: r.studentId,
+        date,
+        status: r.status,
+        class: className,
+        section,
+        branch,
+        markedBy,
+        updatedAt
+      };
+
+      if (existingIdx !== -1) {
+        attendanceList[existingIdx] = recordData;
+      } else {
+        attendanceList.push(recordData);
+      }
+    }
+
+    // Filter and return updated records
+    const updatedRecords = attendanceList.filter(
+      r => r.class === className && r.section === section && r.date === date && r.branch === branch
+    );
+    res.json({ message: "Attendance captured successfully", records: updatedRecords });
+  });
+
   // Vite middleware for development
-  if (process.env.NODE_ENV !== "production") {
+  if (isDev) {
     console.log("[SERVER] Starting in DEVELOPMENT mode with Vite middleware");
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -490,8 +511,9 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     // In production, server.cjs is in the dist/ folder.
-    // So __dirname IS the absolute path to the dist directory.
-    const distPath = __dirname;
+    // So __dirname (global in CJS) IS the absolute path to the dist directory.
+    // In ESM (dev), we use our detected path.
+    const distPath = (typeof __dirname !== 'undefined' ? __dirname : __dirname_esm);
     
     console.log(`[SERVER] Starting in PRODUCTION mode`);
     console.log(`[PROD] Serving from dist folder: ${distPath}`);

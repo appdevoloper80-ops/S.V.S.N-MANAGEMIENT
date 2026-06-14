@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions for common validations
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Attendance-specific Validation Blueprints (Anti-Update-Gap)
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['studentId', 'date', 'status', 'class', 'section', 'branch', 'markedBy', 'updatedAt']) 
+        && data.keys().size() == 8
+        && data.studentId is string && data.studentId.size() <= 128
+        && data.date is string && data.date.size() == 10
+        && (data.status == 'PRESENT' || data.status == 'ABSENT' || data.status == 'LATE')
+        && data.class is string && data.class.size() <= 32
+        && data.section is string && data.section.size() <= 10
+        && data.branch is string && data.branch.size() <= 64
+        && data.markedBy is string && data.markedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    // Attendance Collection Rules
+    match /attendance/{recordId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn() 
+        && isValidId(recordId)
+        && isValidAttendance(incoming())
+        && incoming().markedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(recordId)
+        && isValidAttendance(incoming())
+        && incoming().markedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().studentId == existing().studentId
+        && incoming().date == existing().date;
+
+      allow delete: if isSignedIn()
+        && existing().markedBy == request.auth.uid;
+    }
+  }
+}
