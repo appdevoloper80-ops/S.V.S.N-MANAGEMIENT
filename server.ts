@@ -144,9 +144,8 @@ let certConfigs: Record<string, any> = {
   }
 };
 
-async function startServer() {
-  const app = express();
-  const PORT = 3000;
+const app = express();
+const PORT = 3000;
 
   // --- Logging Middleware ---
   app.use((req, res, next) => {
@@ -500,52 +499,60 @@ async function startServer() {
     res.json({ message: "Attendance captured successfully", records: updatedRecords });
   });
 
-  // Vite middleware for development
-  if (isDev) {
-    console.log("[SERVER] Starting in DEVELOPMENT mode with Vite middleware");
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-      root: process.cwd(),
-    });
-    app.use(vite.middlewares);
-  } else {
-    // In production, server.cjs is in the dist/ folder.
-    // So __dirname (global in CJS) IS the absolute path to the dist directory.
-    // In ESM (dev), we use our detected path.
-    const distPath = (typeof __dirname !== 'undefined' ? __dirname : __dirname_esm);
-    
-    console.log(`[SERVER] Starting in PRODUCTION mode`);
-    console.log(`[PROD] Serving from dist folder: ${distPath}`);
-    
-    // Serve static files first
-    app.use(express.static(distPath));
-    
-    // SPA Fallback: Send index.html for all other non-API routes
-    app.get('*', (req, res) => {
-      // If it's an API request that reached here, it's a 404
-      if (req.path.startsWith('/api/')) {
-        return res.status(404).json({ message: "API endpoint not found" });
-      }
+  async function startStandaloneServer() {
+    if (process.env.VERCEL) {
+      console.log("[SERVER] Running in Vercel Serverless environment. Standalone server will not start.");
+      return;
+    }
 
-      // If it looks like a file but wasn't served by express.static, it's a 404
-      if (req.path.includes('.') && !req.path.endsWith('.html')) {
-        return res.status(404).send('Not found');
-      }
-
-      const indexPath = path.join(distPath, 'index.html');
-      res.sendFile(indexPath, (err) => {
-        if (err) {
-          console.error(`[PROD ERROR] Failed to send index.html: ${err.message}`);
-          res.status(404).send("Application shell missing.");
-        }
+    // Vite middleware for development
+    if (isDev) {
+      console.log("[SERVER] Starting in DEVELOPMENT mode with Vite middleware");
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: "spa",
+        root: process.cwd(),
       });
+      app.use(vite.middlewares);
+    } else {
+      // In production, server.cjs is in the dist/ folder.
+      // So __dirname (global in CJS) IS the absolute path to the dist directory.
+      // In ESM (dev), we use our detected path.
+      const distPath = (typeof __dirname !== 'undefined' ? __dirname : __dirname_esm);
+      
+      console.log(`[SERVER] Starting in PRODUCTION mode`);
+      console.log(`[PROD] Serving from dist folder: ${distPath}`);
+      
+      // Serve static files first
+      app.use(express.static(distPath));
+      
+      // SPA Fallback: Send index.html for all other non-API routes
+      app.get('*', (req, res) => {
+        // If it's an API request that reached here, it's a 404
+        if (req.path.startsWith('/api/')) {
+          return res.status(404).json({ message: "API endpoint not found" });
+        }
+
+        // If it looks like a file but wasn't served by express.static, it's a 404
+        if (req.path.includes('.') && !req.path.endsWith('.html')) {
+          return res.status(404).send('Not found');
+        }
+
+        const indexPath = path.join(distPath, 'index.html');
+        res.sendFile(indexPath, (err) => {
+          if (err) {
+            console.error(`[PROD ERROR] Failed to send index.html: ${err.message}`);
+            res.status(404).send("Application shell missing.");
+          }
+        });
+      });
+    }
+
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server running on http://localhost:${PORT}`);
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-  });
-}
+  startStandaloneServer();
 
-startServer();
+  export default app;
